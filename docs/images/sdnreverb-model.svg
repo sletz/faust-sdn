@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 880" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The structure of the reverb of sdnreverb.lib</title>
+  <desc id="desc">The design, which runs while a control moves, goes from the room to the nodes, the lengths and the losses of the lines, and the mixture of the capsules. The sound path has four branches: the direct sound, the first reflections, the network and the diffuse field before it. They are then mixed to the outputs.</desc>
+  <style>
+    text { font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { font-style: italic }
+    .l { font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { font-weight: bold }
+    .kt, .gt { font-weight: bold }
+    .box { stroke-width: 1.2 }
+    .halo, .haloroom { stroke-width: 4; paint-order: stroke }
+    .key { stroke-width: 2.2 }
+    .s, .g, .wall { fill: none; stroke-width: 1.8 }
+    .wall { stroke-width: 2; stroke-linejoin: round }
+    .c { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4 }
+    .link { fill: none; stroke-width: 1.1; opacity: .6 }
+    .g1 { fill: none; stroke-width: 1.8 }
+    .thin { fill: none; stroke-width: 1 }
+    .dash { stroke-dasharray: 5 4 }
+    .ring { stroke-width: 2 }
+    .page { fill: #ffffff; stroke: #d0d7de }
+    text { fill: #2d2418 }
+    .quiet, .rate, .l, .f { fill: #6a5a45 }
+    .k, .kt { fill: #9c5d0b } .gt { fill: #1f7567 }
+    .b1 { fill: #fbefd9 } .b2 { fill: #e1f1ed } .b3 { fill: #eaeff6 } .b4 { fill: #f2ecf6 }
+    .box { fill: #ffffff; stroke: #8a7d6a }
+    .key { stroke: #2d2418 }
+    .s, .wall { stroke: #2d2418 }
+    .c, .link, .g1 { stroke: #9c5d0b }
+    .g { stroke: #1f7567 }
+    .thin { stroke: #8a7d6a }
+    .is { fill: #2d2418 } .ic { fill: #9c5d0b } .ig { fill: #1f7567 }
+    .ring { stroke: #9c5d0b; fill: #fdf6e8 }
+    .room { fill: #fdf6e8 } .wash { fill: #f1dfb9 }
+    .on { fill: #ffffff; font-weight: bold } .halo { stroke: #ffffff } .haloroom { stroke: #fdf6e8 }
+    @media (prefers-color-scheme: dark) {
+    .page { fill: #0d1117; stroke: #30363d }
+    text { fill: #ece4d6 }
+    .quiet, .rate, .l, .f { fill: #b0a48f }
+    .k, .kt { fill: #e5a64a } .gt { fill: #5fc7b3 }
+    .b1 { fill: #2f2413 } .b2 { fill: #12302b } .b3 { fill: #1a2433 } .b4 { fill: #271f2f }
+    .box { fill: #1a1813; stroke: #7d7360 }
+    .key { stroke: #ece4d6 }
+    .s, .wall { stroke: #ece4d6 }
+    .c, .link, .g1 { stroke: #e5a64a }
+    .g { stroke: #5fc7b3 }
+    .thin { stroke: #7d7360 }
+    .is { fill: #ece4d6 } .ic { fill: #e5a64a } .ig { fill: #5fc7b3 }
+    .ring { stroke: #e5a64a; fill: #1b1710 }
+    .room { fill: #1b1710 } .wash { fill: #57401a }
+    .on { fill: #0d1117; font-weight: bold } .halo { stroke: #0d1117 } .haloroom { stroke: #1b1710 }
+    }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="is"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ic"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ig"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="879" rx="12" class="page"/>
+  <rect x="10" y="10" width="980" height="330" rx="10" class="b1"/>
+  <rect x="10" y="350" width="980" height="118" rx="10" class="b2"/>
+  <rect x="10" y="480" width="980" height="210" rx="10" class="b3"/>
+  <rect x="10" y="700" width="980" height="118" rx="10" class="b4"/>
+  <text x="34.0" y="34.0" class="bt" text-anchor="start">Design</text>
+  <text x="974.0" y="34.0" class="rate" text-anchor="end">in ondemand, only while a control moves · a part in each sample</text>
+  <rect x="34" y="46" width="210" height="118" rx="7" class="box"/>
+  <text x="139.0" y="67.5" class="t" text-anchor="middle">Room</text>
+  <text x="139.0" y="85.5" class="d" text-anchor="middle">plan, walls, vault, air,</text>
+  <text x="139.0" y="102.5" class="d" text-anchor="middle">images of the source</text>
+  <text x="139.0" y="119.5" class="f" text-anchor="middle">roomreverb.lib</text>
+  <text x="139.0" y="136.5" class="k" text-anchor="middle">shape, roomWidth …</text>
+  <text x="139.0" y="153.5" class="k" text-anchor="middle">sourceX, listenerX …</text>
+  <rect x="290" y="46" width="214" height="118" rx="7" class="box key"/>
+  <text x="397.0" y="84.5" class="t" text-anchor="middle">Nodes</text>
+  <text x="397.0" y="102.5" class="d" text-anchor="middle">where the first reflections</text>
+  <text x="397.0" y="119.5" class="d" text-anchor="middle">meet the surfaces</text>
+  <text x="397.0" y="136.5" class="k" text-anchor="middle">wallLinks</text>
+  <rect x="550" y="46" width="196" height="118" rx="7" class="box"/>
+  <text x="648.0" y="93.0" class="t" text-anchor="middle">Lines</text>
+  <text x="648.0" y="111.0" class="d" text-anchor="middle">their lengths, the parts</text>
+  <text x="648.0" y="128.0" class="d" text-anchor="middle">of the memory</text>
+  <rect x="792" y="46" width="182" height="118" rx="7" class="box"/>
+  <text x="883.0" y="84.5" class="t" text-anchor="middle">What a capsule hears</text>
+  <text x="883.0" y="102.5" class="d" text-anchor="middle">delay and gain, or the</text>
+  <text x="883.0" y="119.5" class="d" text-anchor="middle">gains of 4 directions</text>
+  <text x="883.0" y="136.5" class="k" text-anchor="middle">format, micArray</text>
+  <rect x="34" y="206" width="210" height="118" rx="7" class="box"/>
+  <text x="139.0" y="236.0" class="t" text-anchor="middle">Reverberation time</text>
+  <text x="139.0" y="254.0" class="d" text-anchor="middle">in twelve bands, from the</text>
+  <text x="139.0" y="271.0" class="d" text-anchor="middle">walls and the air</text>
+  <text x="139.0" y="288.0" class="k" text-anchor="middle">absorption, humidity</text>
+  <text x="139.0" y="305.0" class="k" text-anchor="middle">decayMode, decay</text>
+  <rect x="290" y="206" width="214" height="118" rx="7" class="box key"/>
+  <text x="397.0" y="236.0" class="t" text-anchor="middle">Losses</text>
+  <text x="397.0" y="254.0" class="d" text-anchor="middle">12 sections by least squares,</text>
+  <text x="397.0" y="271.0" class="d" text-anchor="middle">the same decay for all, or</text>
+  <text x="397.0" y="288.0" class="d" text-anchor="middle">those of each surface</text>
+  <text x="397.0" y="305.0" class="k" text-anchor="middle">wallFilters</text>
+  <rect x="550" y="206" width="196" height="118" rx="7" class="box"/>
+  <text x="648.0" y="244.5" class="t" text-anchor="middle">Level and start</text>
+  <text x="648.0" y="262.5" class="d" text-anchor="middle">of the network, after</text>
+  <text x="648.0" y="279.5" class="d" text-anchor="middle">the first reflections</text>
+  <text x="648.0" y="296.5" class="k" text-anchor="middle">lateLevel</text>
+  <rect x="792" y="206" width="182" height="118" rx="7" class="box"/>
+  <text x="883.0" y="244.5" class="t" text-anchor="middle">Mixture</text>
+  <text x="883.0" y="262.5" class="d" text-anchor="middle">two capsules as alike</text>
+  <text x="883.0" y="279.5" class="d" text-anchor="middle">as in a diffuse field</text>
+  <text x="883.0" y="296.5" class="k" text-anchor="middle">spatialization</text>
+  <path d="M244.0 105.0 L290.0 105.0" class="c" marker-end="url(#c)"/>
+  <path d="M504.0 105.0 L550.0 105.0" class="c" marker-end="url(#c)"/>
+  <path d="M746.0 105.0 L792.0 105.0" class="c" marker-end="url(#c)"/>
+  <path d="M139.0 164.0 L139.0 206.0" class="c" marker-end="url(#c)"/>
+  <path d="M244.0 265.0 L290.0 265.0" class="c" marker-end="url(#c)"/>
+  <path d="M504.0 265.0 L550.0 265.0" class="c" marker-end="url(#c)"/>
+  <path d="M883.0 164.0 L883.0 206.0" class="c" marker-end="url(#c)"/>
+  <path d="M648.0 164.0 L648.0 185.0 L470.0 185.0 L470.0 206.0" class="c" marker-end="url(#c)"/>
+  <text x="34.0" y="374.0" class="bt" text-anchor="start">Direct sound and first reflections</text>
+  <text x="974.0" y="374.0" class="rate" text-anchor="end">at each sample</text>
+  <rect x="34" y="386" width="150" height="66" rx="7" class="box"/>
+  <text x="109.0" y="415.5" class="t" text-anchor="middle">Pre-delay</text>
+  <text x="109.0" y="433.5" class="k" text-anchor="middle">preDelay</text>
+  <rect x="244" y="386" width="260" height="66" rx="7" class="box"/>
+  <text x="374.0" y="415.5" class="t" text-anchor="middle">Image sources</text>
+  <text x="374.0" y="433.5" class="d" text-anchor="middle">a tap for each image and capsule</text>
+  <rect x="564" y="386" width="182" height="66" rx="7" class="box"/>
+  <text x="655.0" y="415.5" class="t" text-anchor="middle">Wall filters</text>
+  <text x="655.0" y="433.5" class="d" text-anchor="middle">7 sections each</text>
+  <rect x="792" y="386" width="182" height="66" rx="7" class="box"/>
+  <text x="883.0" y="415.5" class="t" text-anchor="middle">Early level</text>
+  <text x="883.0" y="433.5" class="k" text-anchor="middle">earlyLevel</text>
+  <path d="M184.0 419.0 L244.0 419.0" class="s" marker-end="url(#s)"/>
+  <path d="M504.0 419.0 L564.0 419.0" class="s" marker-end="url(#s)"/>
+  <path d="M746.0 419.0 L792.0 419.0" class="s" marker-end="url(#s)"/>
+  <text x="34.0" y="504.0" class="bt" text-anchor="start">Late sound</text>
+  <text x="974.0" y="504.0" class="rate" text-anchor="end">the network at each sample, one line after the other</text>
+  <rect x="34" y="516" width="150" height="74" rx="7" class="box"/>
+  <text x="109.0" y="541.0" class="t" text-anchor="middle">Diffusers</text>
+  <text x="109.0" y="559.0" class="d" text-anchor="middle">four all-passes</text>
+  <text x="109.0" y="576.0" class="k" text-anchor="middle">diffusion</text>
+  <rect x="244" y="516" width="260" height="74" rx="7" class="box key"/>
+  <text x="374.0" y="541.0" class="t" text-anchor="middle">Network</text>
+  <text x="374.0" y="559.0" class="d" text-anchor="middle">5 to 19 nodes, 20 to 342 lines</text>
+  <text x="374.0" y="576.0" class="k" text-anchor="middle">modDepth, scatterModulation</text>
+  <rect x="564" y="516" width="182" height="74" rx="7" class="box key"/>
+  <text x="655.0" y="541.0" class="t" text-anchor="middle">Readings</text>
+  <text x="655.0" y="559.0" class="d" text-anchor="middle">each node, by</text>
+  <text x="655.0" y="576.0" class="d" text-anchor="middle">each capsule</text>
+  <rect x="792" y="516" width="182" height="74" rx="7" class="box"/>
+  <text x="883.0" y="549.5" class="t" text-anchor="middle">Mixture</text>
+  <text x="883.0" y="567.5" class="d" text-anchor="middle">two bands</text>
+  <rect x="244" y="610" width="260" height="64" rx="7" class="box"/>
+  <text x="374.0" y="630.0" class="t" text-anchor="middle">Sparse echoes</text>
+  <text x="374.0" y="648.0" class="d" text-anchor="middle">what the walls scatter at first</text>
+  <text x="374.0" y="665.0" class="k" text-anchor="middle">scattering</text>
+  <rect x="792" y="610" width="182" height="64" rx="7" class="box"/>
+  <text x="883.0" y="638.5" class="t" text-anchor="middle">Diffuse level</text>
+  <text x="883.0" y="656.5" class="k" text-anchor="middle">diffuseLevel</text>
+  <path d="M184.0 553.0 L244.0 553.0" class="s" marker-end="url(#s)"/>
+  <path d="M504.0 553.0 L564.0 553.0" class="s" marker-end="url(#s)"/>
+  <path d="M746.0 553.0 L792.0 553.0" class="s" marker-end="url(#s)"/>
+  <path d="M214.0 553.0 L214.0 642.0 L244.0 642.0" class="s" marker-end="url(#s)"/>
+  <circle cx="214.0" cy="553.0" r="3.2" class="is"/>
+  <path d="M504.0 642.0 L792.0 642.0" class="s" marker-end="url(#s)"/>
+  <text x="34.0" y="724.0" class="bt" text-anchor="start">Outputs</text>
+  <text x="974.0" y="724.0" class="rate" text-anchor="end">stereo, 5.1 and 7.1, binaural, or Ambisonics to the order 4</text>
+  <rect x="34" y="736" width="470" height="66" rx="7" class="box"/>
+  <text x="269.0" y="765.5" class="t" text-anchor="middle">From the capsules to the channels</text>
+  <text x="269.0" y="783.5" class="d" text-anchor="middle">Decca tree, mid-side, the shadow of the head; Ambisonics as they are</text>
+  <rect x="564" y="736" width="182" height="66" rx="7" class="box"/>
+  <text x="655.0" y="765.5" class="t" text-anchor="middle">Width</text>
+  <text x="655.0" y="783.5" class="k" text-anchor="middle">width</text>
+  <rect x="792" y="736" width="182" height="66" rx="7" class="box key"/>
+  <text x="883.0" y="765.5" class="t" text-anchor="middle">dryAndWet</text>
+  <text x="883.0" y="783.5" class="d" text-anchor="middle">direct sound, reverb</text>
+  <path d="M504.0 769.0 L564.0 769.0" class="s" marker-end="url(#s)"/>
+  <path d="M746.0 769.0 L792.0 769.0" class="s" marker-end="url(#s)"/>
+  <path d="M34.0 852.0 L70.0 852.0" class="s" marker-end="url(#s)"/>
+  <text x="80.0" y="856.0" class="d" text-anchor="start">sound</text>
+  <path d="M140.0 852.0 L176.0 852.0" class="c" marker-end="url(#c)"/>
+  <text x="186.0" y="856.0" class="d" text-anchor="start">design</text>
+  <text x="250.0" y="856.0" class="k" text-anchor="start">fieldName</text>
+  <text x="326.0" y="856.0" class="d" text-anchor="start">a field of the environment</text>
+  <text x="500.0" y="856.0" class="l" text-anchor="start">With firstOrder = 1, the nodes give the first reflections, and not the images.</text>
+</svg>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f9f1e1">
+<meta name="description" content="A reverb computed from a room by a scattering delay network, in the browser: the Faust port of SDNReverb.">
+<title>Faust SDN</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%239c5d0b'/%3E%3Cpath d='M9 20L20 9L31 20L20 31zM20 9V31M9 20H31' stroke='%23fffaef' stroke-width='2' fill='none'/%3E%3Cg fill='%23fffaef'%3E%3Ccircle cx='9' cy='20' r='3'/%3E%3Ccircle cx='31' cy='20' r='3'/%3E%3Ccircle cx='20' cy='9' r='3'/%3E%3Ccircle cx='20' cy='31' r='3'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Faust SDN <small>version 0.5.0</small></h1>
+  <select id="preset" aria-label="Preset"></select>
+  <select id="format" aria-label="Output format"><option value="stereo">Stereo</option><option value="5.1">5.1</option><option value="7.1">7.1</option><option value="binaural">Binaural (headphones)</option><option value="sphere">Ambisonics (headphones)</option><option value="loudspeakers">Ambisonics (loudspeakers)</option><option value="raw" id="raw" hidden disabled>Ambisonics (25 channels, AmbiX)</option></select>
+  <label id="heading" class="check" hidden title="Double click: ahead">Turn your head <input type="range" id="head" min="-180" max="180" step="1" value="0"> <output id="angle" for="head">ahead</output></label>
+  <span id="room" class="check" hidden><label class="button" title="A CSV file with the columns X, Y, Z in metres (to the right, ahead, above the floor), or A, E in degrees: a line for each loudspeaker">Your loudspeakers…<input type="file" id="csv" accept=".csv,text/csv,text/plain" hidden></label>
+  <label>ears at <input type="number" id="ears" min="0" max="5" step="0.01" value="1.2"> m</label></span>
+  <label class="check"><input type="checkbox" id="bypass"> Bypass</label>
+  <canvas id="meter" width="220" height="44" aria-hidden="true"></canvas>
+</header>
+<nav aria-label="Sound">
+  <button id="audio" class="lit">Start audio</button>
+  <span>Sound:</span>
+  <button data-sound="0">Drum</button><button data-sound="1">Marimba</button><button data-sound="2">Voice</button><button data-sound="3">Click</button>
+  <button id="mic" title="The microphone of the computer: use headphones">Microphone</button>
+  <label class="button">File…<input type="file" id="file" accept="audio/*" hidden></label>
+  <span id="status" role="status">Audio is off</span>
+</nav>
+<div id="tabs" role="tablist"></div>
+<main id="panes"></main>
+<section id="levels" aria-label="Levels"></section>
+<footer>
+  <p>Drag a knob up or down, double click it for its usual value, click its number to type one. On the plan, drag the source (S), the listener (L) and the end of their arrows.</p>
+  <p>The room is computed, no response was recorded: image sources for the first reflections, then a scattering delay network, which has a node on each wall, the ceiling and the floor, and a delay line for each way between two of them. The DSP is <a href="https://faust.grame.fr">Faust</a> compiled to WebAssembly by faust-rs, a port of <a href="https://github.com/pemaceelectro-cmd/SDNReverb">SDNReverb</a> by Pemace Electro (GPL-3.0). <a href="https://github.com/sletz/faust-sdn">Source, library and plugin</a>. The method is patented in the United States: read the
+  <a href="https://github.com/sletz/faust-sdn#licence" target="_blank" rel="noopener">notice</a> before you distribute it.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

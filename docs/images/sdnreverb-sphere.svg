@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Where the late sound comes from in Ambisonics</title>
+  <desc id="desc">A sphere around the listener with the six nodes of a room, and four directions at thirty degrees around each of them. On the right, what goes to the channels.</desc>
+  <style>
+    text { font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { font-style: italic }
+    .l { font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { font-weight: bold }
+    .kt, .gt { font-weight: bold }
+    .box { stroke-width: 1.2 }
+    .halo, .haloroom { stroke-width: 4; paint-order: stroke }
+    .key { stroke-width: 2.2 }
+    .s, .g, .wall { fill: none; stroke-width: 1.8 }
+    .wall { stroke-width: 2; stroke-linejoin: round }
+    .c { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4 }
+    .link { fill: none; stroke-width: 1.1; opacity: .6 }
+    .g1 { fill: none; stroke-width: 1.8 }
+    .thin { fill: none; stroke-width: 1 }
+    .dash { stroke-dasharray: 5 4 }
+    .ring { stroke-width: 2 }
+    .page { fill: #ffffff; stroke: #d0d7de }
+    text { fill: #2d2418 }
+    .quiet, .rate, .l, .f { fill: #6a5a45 }
+    .k, .kt { fill: #9c5d0b } .gt { fill: #1f7567 }
+    .b1 { fill: #fbefd9 } .b2 { fill: #e1f1ed } .b3 { fill: #eaeff6 } .b4 { fill: #f2ecf6 }
+    .box { fill: #ffffff; stroke: #8a7d6a }
+    .key { stroke: #2d2418 }
+    .s, .wall { stroke: #2d2418 }
+    .c, .link, .g1 { stroke: #9c5d0b }
+    .g { stroke: #1f7567 }
+    .thin { stroke: #8a7d6a }
+    .is { fill: #2d2418 } .ic { fill: #9c5d0b } .ig { fill: #1f7567 }
+    .ring { stroke: #9c5d0b; fill: #fdf6e8 }
+    .room { fill: #fdf6e8 } .wash { fill: #f1dfb9 }
+    .on { fill: #ffffff; font-weight: bold } .halo { stroke: #ffffff } .haloroom { stroke: #fdf6e8 }
+    @media (prefers-color-scheme: dark) {
+    .page { fill: #0d1117; stroke: #30363d }
+    text { fill: #ece4d6 }
+    .quiet, .rate, .l, .f { fill: #b0a48f }
+    .k, .kt { fill: #e5a64a } .gt { fill: #5fc7b3 }
+    .b1 { fill: #2f2413 } .b2 { fill: #12302b } .b3 { fill: #1a2433 } .b4 { fill: #271f2f }
+    .box { fill: #1a1813; stroke: #7d7360 }
+    .key { stroke: #ece4d6 }
+    .s, .wall { stroke: #ece4d6 }
+    .c, .link, .g1 { stroke: #e5a64a }
+    .g { stroke: #5fc7b3 }
+    .thin { stroke: #7d7360 }
+    .is { fill: #ece4d6 } .ic { fill: #e5a64a } .ig { fill: #5fc7b3 }
+    .ring { stroke: #e5a64a; fill: #1b1710 }
+    .room { fill: #1b1710 } .wash { fill: #57401a }
+    .on { fill: #0d1117; font-weight: bold } .halo { stroke: #0d1117 } .haloroom { stroke: #1b1710 }
+    }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="is"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ic"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ig"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="469" rx="12" class="page"/>
+  <text x="34.0" y="40.0" class="bt" text-anchor="start">The late sound of a shoebox, around the listener</text>
+  <circle cx="235.0" cy="250.0" r="172" class="room"/>
+  <path d="M63 250 A172 172 0 1 0 407 250 A172 172 0 1 0 63 250" class="thin"/>
+  <path d="M154.3 188.2 L147.7 189.7 L141.3 191.3 L135.1 193.0 L129.1 194.9 L123.3 196.8 L117.7 198.8 L112.3 201.0 L107.2 203.2 L102.3 205.5 L97.6 207.9 L93.3 210.4 L89.1 212.9 L85.3 215.6 L81.7 218.2 L78.5 221.0 L75.5 223.8 L72.9 226.6 L70.5 229.5 L68.5 232.5 L66.8 235.5 L65.4 238.5 L64.3 241.5 L63.5 244.5 L63.1 247.6" class="thin dash"/>
+  <path d="M407.0 249.4 L406.8 246.3 L406.2 243.3 L405.3 240.3 L404.1 237.3 L402.6 234.3 L400.7 231.3 L398.6 228.4 L396.1 225.5 L393.3 222.7 L390.2 219.9 L386.9 217.2 L383.2 214.5 L379.3 211.9 L375.0 209.4 L370.5 206.9 L365.8 204.6 L360.8 202.3 L355.6 200.1 L350.1 198.0 L344.4 196.0 L338.5 194.1 L332.4 192.3 L326.1 190.7 L319.7 189.1 L313.1 187.7 L306.3 186.3 L299.4 185.1 L292.4 184.1 L285.3 183.1 L278.1 182.3 L270.8 181.6 L263.4 181.0 L256.0 180.6 L248.5 180.3 L241.0 180.1 L233.5 180.0 L226.0 180.1 L218.5 180.4 L211.1 180.7 L203.7 181.2 L196.3 181.8 L189.0 182.6 L181.8 183.5 L174.8 184.5 L167.8 185.6 L161.0 186.9 L154.3 188.2" class="thin dash"/>
+  <path d="M63.0 250.6 L63.2 253.7 L63.8 256.7 L64.7 259.7 L65.9 262.7 L67.4 265.7 L69.3 268.7 L71.4 271.6 L73.9 274.5 L76.7 277.3 L79.8 280.1 L83.1 282.8 L86.8 285.5 L90.7 288.1 L95.0 290.6 L99.5 293.1 L104.2 295.4 L109.2 297.7 L114.4 299.9 L119.9 302.0 L125.6 304.0 L131.5 305.9 L137.6 307.7 L143.9 309.3 L150.3 310.9 L156.9 312.3 L163.7 313.7 L170.6 314.9 L177.6 315.9 L184.7 316.9 L191.9 317.7 L199.2 318.4 L206.6 319.0 L214.0 319.4 L221.5 319.7 L229.0 319.9 L236.5 320.0 L244.0 319.9 L251.5 319.6 L258.9 319.3 L266.3 318.8 L273.7 318.2 L281.0 317.4 L288.2 316.5 L295.2 315.5 L302.2 314.4 L309.0 313.1 L315.7 311.8 L322.3 310.3 L328.7 308.7 L334.9 307.0 L340.9 305.1 L346.7 303.2 L352.3 301.2 L357.7 299.0 L362.8 296.8 L367.7 294.5 L372.4 292.1 L376.7 289.6 L380.9 287.1 L384.7 284.4 L388.3 281.8 L391.5 279.0 L394.5 276.2 L397.1 273.4 L399.5 270.5 L401.5 267.5 L403.2 264.5 L404.6 261.5 L405.7 258.5 L406.5 255.5 L406.9 252.4" class="thin"/>
+  <path d="M154.3 188.2 L154.3 181.4 L154.6 174.8 L154.9 168.2 L155.5 161.9 L156.2 155.7 L157.0 149.7 L158.0 143.8 L159.1 138.2 L160.4 132.8 L161.8 127.6 L163.4 122.7 L165.1 117.9 L166.9 113.5 L168.9 109.3 L170.9 105.3 L173.1 101.7 L175.5 98.3 L177.9 95.2 L180.4 92.4 L183.1 89.9 L185.8 87.7 L188.7 85.9 L191.6 84.3 L194.6 83.0 L197.7 82.1" class="thin dash"/>
+  <path d="M269.1 418.5 L265.9 418.8 L262.6 418.8 L259.3 418.4 L255.9 417.8 L252.5 416.8 L249.0 415.5 L245.5 413.8 L242.0 411.9 L238.5 409.7 L235.0 407.1 L231.5 404.3 L228.0 401.1 L224.5 397.7 L221.0 394.0 L217.5 390.0 L214.1 385.8 L210.7 381.3 L207.4 376.5 L204.1 371.5 L200.9 366.3 L197.7 360.9 L194.6 355.2 L191.6 349.3 L188.7 343.3 L185.8 337.1 L183.1 330.7 L180.4 324.1 L177.9 317.4 L175.5 310.6 L173.1 303.7 L170.9 296.6 L168.9 289.5 L166.9 282.3 L165.1 275.1 L163.4 267.8 L161.8 260.4 L160.4 253.1 L159.1 245.7 L158.0 238.3 L157.0 231.0 L156.2 223.7 L155.5 216.5 L154.9 209.3 L154.6 202.2 L154.3 195.1 L154.3 188.2" class="thin dash"/>
+  <path d="M200.9 81.5 L204.1 81.2 L207.4 81.2 L210.7 81.6 L214.1 82.2 L217.5 83.2 L221.0 84.5 L224.5 86.2 L228.0 88.1 L231.5 90.3 L235.0 92.9 L238.5 95.7 L242.0 98.9 L245.5 102.3 L249.0 106.0 L252.5 110.0 L255.9 114.2 L259.3 118.7 L262.6 123.5 L265.9 128.5 L269.1 133.7 L272.3 139.1 L275.4 144.8 L278.4 150.7 L281.3 156.7 L284.2 162.9 L286.9 169.3 L289.6 175.9 L292.1 182.6 L294.5 189.4 L296.9 196.3 L299.1 203.4 L301.1 210.5 L303.1 217.7 L304.9 224.9 L306.6 232.2 L308.2 239.6 L309.6 246.9 L310.9 254.3 L312.0 261.7 L313.0 269.0 L313.8 276.3 L314.5 283.5 L315.1 290.7 L315.4 297.8 L315.7 304.9 L315.7 311.8 L315.7 318.6 L315.4 325.2 L315.1 331.8 L314.5 338.1 L313.8 344.3 L313.0 350.3 L312.0 356.2 L310.9 361.8 L309.6 367.2 L308.2 372.4 L306.6 377.3 L304.9 382.1 L303.1 386.5 L301.1 390.7 L299.1 394.7 L296.9 398.3 L294.5 401.7 L292.1 404.8 L289.6 407.6 L286.9 410.1 L284.2 412.3 L281.3 414.1 L278.4 415.7 L275.4 417.0 L272.3 417.9" class="thin"/>
+  <path d="M342.4 115.7 L347.0 119.6 L351.3 123.8 L355.5 128.3 L359.4 133.0 L363.1 137.9 L366.5 143.0 L369.7 148.3 L372.6 153.8 L375.3 159.5 L377.7 165.4 L379.8 171.4 L381.7 177.6 L383.3 183.9 L384.6 190.4 L385.6 196.9 L386.3 203.6 L386.7 210.3 L386.9 217.2 L386.7 224.0 L386.3 231.0 L385.6 237.9 L384.6 244.9 L383.3 251.9 L381.7 258.9 L379.8 265.9 L377.7 272.9 L375.3 279.8 L372.6 286.6 L369.7 293.4 L366.5 300.1 L363.1 306.7 L359.4 313.2 L355.5 319.6 L351.3 325.8 L347.0 331.9 L342.4 337.9 L337.6 343.7 L332.6 349.3 L327.5 354.7 L322.1 359.9 L316.6 364.9 L310.9 369.7 L305.1 374.2 L299.2 378.5 L293.1 382.6 L286.9 386.4 L280.7 390.0 L274.3 393.3 L267.9 396.3 L261.4 399.0 L254.8 401.5 L248.2 403.7 L241.6 405.5 L235.0 407.1 L228.4 408.4 L221.8 409.4 L215.2 410.1 L208.6 410.4 L202.1 410.5 L195.7 410.3 L189.3 409.7 L183.1 408.9 L176.9 407.7 L170.8 406.3 L164.9 404.5 L159.1 402.5 L153.4 400.2 L147.9 397.6 L142.5 394.7 L137.4 391.5 L132.4 388.0" class="thin dash"/>
+  <path d="M83.1 282.8 L83.3 276.0 L83.7 269.0 L84.4 262.1 L85.4 255.1 L86.7 248.1 L88.3 241.1 L90.2 234.1 L92.3 227.1 L94.7 220.2 L97.4 213.4 L100.3 206.6 L103.5 199.9 L106.9 193.3 L110.6 186.8 L114.5 180.4 L118.7 174.2 L123.0 168.1 L127.6 162.1 L132.4 156.3 L137.4 150.7 L142.5 145.3 L147.9 140.1 L153.4 135.1 L159.1 130.3 L164.9 125.8 L170.8 121.5 L176.9 117.4 L183.1 113.6 L189.3 110.0 L195.7 106.7 L202.1 103.7 L208.6 101.0 L215.2 98.5 L221.8 96.3 L228.4 94.5 L235.0 92.9 L241.6 91.6 L248.2 90.6 L254.8 89.9 L261.4 89.6 L267.9 89.5 L274.3 89.7 L280.7 90.3 L286.9 91.1 L293.1 92.3 L299.2 93.7 L305.1 95.5 L310.9 97.5 L316.6 99.8 L322.1 102.4 L327.5 105.3 L332.6 108.5 L337.6 112.0" class="thin"/>
+  <path d="M127.6 384.3 L123.0 380.4 L118.7 376.2 L114.5 371.7 L110.6 367.0 L106.9 362.1 L103.5 357.0 L100.3 351.7 L97.4 346.2 L94.7 340.5 L92.3 334.6 L90.2 328.6 L88.3 322.4 L86.7 316.1 L85.4 309.6 L84.4 303.1 L83.7 296.4 L83.3 289.7 L83.1 282.8" class="thin"/>
+  <path d="M154.3 188.2 L111.7 152.8" class="link"/>
+  <circle cx="111.7" cy="152.8" r="5" class="ic" opacity=".45"/>
+  <path d="M154.3 188.2 L111.7 262.8" class="link"/>
+  <circle cx="111.7" cy="262.8" r="5" class="ic" opacity=".45"/>
+  <path d="M154.3 188.2 L218.0 129.8" class="link"/>
+  <circle cx="218.0" cy="129.8" r="5" class="ic" opacity=".45"/>
+  <path d="M154.3 188.2 L218.0 239.8" class="link"/>
+  <circle cx="218.0" cy="239.8" r="5" class="ic" opacity=".45"/>
+  <circle cx="154.3" cy="188.2" r="5.5" class="ring" opacity=".45"/>
+  <text x="154.3" y="210.2" class="l haloroom" text-anchor="middle">front</text>
+  <path d="M386.9 217.2 L338.7 144.8" class="link"/>
+  <circle cx="338.7" cy="144.8" r="5" class="ic" opacity=".45"/>
+  <path d="M386.9 217.2 L395.2 188.1" class="link"/>
+  <circle cx="395.2" cy="188.1" r="5" class="ic" opacity=".45"/>
+  <path d="M386.9 217.2 L338.7 254.8" class="link"/>
+  <circle cx="338.7" cy="254.8" r="5" class="ic" opacity=".45"/>
+  <path d="M386.9 217.2 L395.2 298.1" class="link"/>
+  <circle cx="395.2" cy="298.1" r="5" class="ic" opacity=".45"/>
+  <circle cx="386.9" cy="217.2" r="5.5" class="ring" opacity=".45"/>
+  <text x="386.9" y="239.2" class="l haloroom" text-anchor="middle">right</text>
+  <path d="M235.0 407.1 L153.6 376.4" class="link"/>
+  <circle cx="153.6" cy="376.4" r="5" class="ic" opacity=".45"/>
+  <path d="M235.0 407.1 L259.9 353.4" class="link"/>
+  <circle cx="259.9" cy="353.4" r="5" class="ic" opacity=".45"/>
+  <path d="M235.0 407.1 L210.1 419.6" class="link"/>
+  <circle cx="210.1" cy="419.6" r="5" class="ic" opacity=".45"/>
+  <path d="M235.0 407.1 L316.4 396.7" class="link"/>
+  <circle cx="316.4" cy="396.7" r="5" class="ic" opacity=".45"/>
+  <circle cx="235.0" cy="407.1" r="5.5" class="ring" opacity=".45"/>
+  <text x="235.0" y="429.1" class="l haloroom" text-anchor="middle">below</text>
+  <path d="M235.0 92.9 L153.6 103.3" class="link"/>
+  <circle cx="153.6" cy="103.3" r="5" class="ic"/>
+  <path d="M235.0 92.9 L259.9 80.4" class="link"/>
+  <circle cx="259.9" cy="80.4" r="5" class="ic"/>
+  <path d="M235.0 92.9 L210.1 146.6" class="link"/>
+  <circle cx="210.1" cy="146.6" r="5" class="ic"/>
+  <path d="M235.0 92.9 L316.4 123.6" class="link"/>
+  <circle cx="316.4" cy="123.6" r="5" class="ic"/>
+  <circle cx="235.0" cy="92.9" r="5.5" class="ring"/>
+  <text x="235.0" y="80.9" class="l haloroom" text-anchor="middle">above</text>
+  <path d="M83.1 282.8 L74.8 201.9" class="link"/>
+  <circle cx="74.8" cy="201.9" r="5" class="ic"/>
+  <path d="M83.1 282.8 L131.3 245.2" class="link"/>
+  <circle cx="131.3" cy="245.2" r="5" class="ic"/>
+  <path d="M83.1 282.8 L74.8 311.9" class="link"/>
+  <circle cx="74.8" cy="311.9" r="5" class="ic"/>
+  <path d="M83.1 282.8 L131.3 355.2" class="link"/>
+  <circle cx="131.3" cy="355.2" r="5" class="ic"/>
+  <circle cx="83.1" cy="282.8" r="5.5" class="ring"/>
+  <text x="83.1" y="304.8" class="l haloroom" text-anchor="middle">left</text>
+  <path d="M315.7 311.8 L252.0 260.2" class="link"/>
+  <circle cx="252.0" cy="260.2" r="5" class="ic"/>
+  <path d="M315.7 311.8 L252.0 370.2" class="link"/>
+  <circle cx="252.0" cy="370.2" r="5" class="ic"/>
+  <path d="M315.7 311.8 L358.3 237.2" class="link"/>
+  <circle cx="358.3" cy="237.2" r="5" class="ic"/>
+  <path d="M315.7 311.8 L358.3 347.2" class="link"/>
+  <circle cx="358.3" cy="347.2" r="5" class="ic"/>
+  <circle cx="315.7" cy="311.8" r="5.5" class="ring"/>
+  <text x="315.7" y="333.8" class="l haloroom" text-anchor="middle">back</text>
+  <text x="34.0" y="452.0" class="d" text-anchor="start">Rings: the nodes. Dots: the four directions of each one, 24 in all.</text>
+  <rect x="490" y="66" width="476" height="74" rx="7" class="box"/>
+  <text x="728.0" y="91.0" class="t" text-anchor="middle">A node scatters its sound in four versions</text>
+  <text x="728.0" y="109.0" class="d" text-anchor="middle">its pressure, and three other sums of its waves,</text>
+  <text x="728.0" y="126.0" class="d" text-anchor="middle">with the same energy and nothing in common</text>
+  <rect x="490" y="176" width="476" height="74" rx="7" class="box key"/>
+  <text x="728.0" y="201.0" class="t" text-anchor="middle">Each version has its direction</text>
+  <text x="728.0" y="219.0" class="d" text-anchor="middle">at 30 degrees around the node: a whole wall</text>
+  <text x="728.0" y="236.0" class="d" text-anchor="middle">sends the late sound, and not one point</text>
+  <rect x="490" y="286" width="476" height="74" rx="7" class="box"/>
+  <text x="728.0" y="311.0" class="t" text-anchor="middle">The spherical harmonics give the gains</text>
+  <text x="728.0" y="329.0" class="f" text-anchor="middle">ambisonicGains</text>
+  <text x="728.0" y="346.0" class="k" text-anchor="middle">ambisonicOrder</text>
+  <rect x="490" y="396" width="476" height="54" rx="7" class="box"/>
+  <text x="728.0" y="419.5" class="t" text-anchor="middle">(N + 1)² channels, AmbiX</text>
+  <text x="728.0" y="437.5" class="d" text-anchor="middle">4, 9, 16 or 25, for the decoder of your choice</text>
+  <path d="M728.0 140.0 L728.0 176.0" class="s" marker-end="url(#s)"/>
+  <path d="M728.0 250.0 L728.0 286.0" class="s" marker-end="url(#s)"/>
+  <path d="M728.0 360.0 L728.0 396.0" class="s" marker-end="url(#s)"/>
+</svg>

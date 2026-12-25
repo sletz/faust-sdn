@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The files of the port</title>
+  <desc id="desc">The three libraries, the four programs that use them, and the page and the plugin that run these programs.</desc>
+  <style>
+    text { font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { font-style: italic }
+    .l { font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { font-weight: bold }
+    .kt, .gt { font-weight: bold }
+    .box { stroke-width: 1.2 }
+    .halo, .haloroom { stroke-width: 4; paint-order: stroke }
+    .key { stroke-width: 2.2 }
+    .s, .g, .wall { fill: none; stroke-width: 1.8 }
+    .wall { stroke-width: 2; stroke-linejoin: round }
+    .c { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4 }
+    .link { fill: none; stroke-width: 1.1; opacity: .6 }
+    .g1 { fill: none; stroke-width: 1.8 }
+    .thin { fill: none; stroke-width: 1 }
+    .dash { stroke-dasharray: 5 4 }
+    .ring { stroke-width: 2 }
+    .page { fill: #ffffff; stroke: #d0d7de }
+    text { fill: #2d2418 }
+    .quiet, .rate, .l, .f { fill: #6a5a45 }
+    .k, .kt { fill: #9c5d0b } .gt { fill: #1f7567 }
+    .b1 { fill: #fbefd9 } .b2 { fill: #e1f1ed } .b3 { fill: #eaeff6 } .b4 { fill: #f2ecf6 }
+    .box { fill: #ffffff; stroke: #8a7d6a }
+    .key { stroke: #2d2418 }
+    .s, .wall { stroke: #2d2418 }
+    .c, .link, .g1 { stroke: #9c5d0b }
+    .g { stroke: #1f7567 }
+    .thin { stroke: #8a7d6a }
+    .is { fill: #2d2418 } .ic { fill: #9c5d0b } .ig { fill: #1f7567 }
+    .ring { stroke: #9c5d0b; fill: #fdf6e8 }
+    .room { fill: #fdf6e8 } .wash { fill: #f1dfb9 }
+    .on { fill: #ffffff; font-weight: bold } .halo { stroke: #ffffff } .haloroom { stroke: #fdf6e8 }
+    @media (prefers-color-scheme: dark) {
+    .page { fill: #0d1117; stroke: #30363d }
+    text { fill: #ece4d6 }
+    .quiet, .rate, .l, .f { fill: #b0a48f }
+    .k, .kt { fill: #e5a64a } .gt { fill: #5fc7b3 }
+    .b1 { fill: #2f2413 } .b2 { fill: #12302b } .b3 { fill: #1a2433 } .b4 { fill: #271f2f }
+    .box { fill: #1a1813; stroke: #7d7360 }
+    .key { stroke: #ece4d6 }
+    .s, .wall { stroke: #ece4d6 }
+    .c, .link, .g1 { stroke: #e5a64a }
+    .g { stroke: #5fc7b3 }
+    .thin { stroke: #7d7360 }
+    .is { fill: #ece4d6 } .ic { fill: #e5a64a } .ig { fill: #5fc7b3 }
+    .ring { stroke: #e5a64a; fill: #1b1710 }
+    .room { fill: #1b1710 } .wash { fill: #57401a }
+    .on { fill: #0d1117; font-weight: bold } .halo { stroke: #0d1117 } .haloroom { stroke: #1b1710 }
+    }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="is"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ic"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ig"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="439" rx="12" class="page"/>
+  <rect x="10" y="10" width="980" height="130" rx="10" class="b1"/>
+  <rect x="10" y="150" width="980" height="130" rx="10" class="b3"/>
+  <rect x="10" y="290" width="980" height="130" rx="10" class="b2"/>
+  <text x="34.0" y="34.0" class="bt" text-anchor="start">Libraries</text>
+  <text x="974.0" y="34.0" class="rate" text-anchor="end">dsp/*.lib</text>
+  <rect x="34" y="46" width="280" height="78" rx="7" class="box key"/>
+  <text x="174.0" y="73.0" class="t" text-anchor="middle">sdnreverb.lib</text>
+  <text x="174.0" y="91.0" class="d" text-anchor="middle">the network, its design</text>
+  <text x="174.0" y="108.0" class="f" text-anchor="middle">sd.reverb</text>
+  <rect x="360" y="46" width="280" height="78" rx="7" class="box"/>
+  <text x="500.0" y="73.0" class="t" text-anchor="middle">roomreverb.lib</text>
+  <text x="500.0" y="91.0" class="d" text-anchor="middle">the room, its images, its microphones,</text>
+  <text x="500.0" y="108.0" class="d" text-anchor="middle">the equalizer: from faust-vibereverb</text>
+  <rect x="686" y="46" width="280" height="78" rx="7" class="box"/>
+  <text x="826.0" y="81.5" class="t" text-anchor="middle">roomtables.lib</text>
+  <text x="826.0" y="99.5" class="d" text-anchor="middle">random times of the echoes</text>
+  <path d="M360.0 85.0 L314.0 85.0" class="s" marker-end="url(#s)"/>
+  <path d="M686.0 85.0 L640.0 85.0" class="s" marker-end="url(#s)"/>
+  <text x="34.0" y="174.0" class="bt" text-anchor="start">Programs</text>
+  <text x="974.0" y="174.0" class="rate" text-anchor="end">dsp/*.dsp · the same one, with another FORMAT</text>
+  <rect x="34" y="186" width="224" height="78" rx="7" class="box key"/>
+  <text x="146.0" y="221.5" class="t" text-anchor="middle">sdnreverb</text>
+  <text x="146.0" y="239.5" class="d" text-anchor="middle">stereo</text>
+  <rect x="270" y="186" width="224" height="78" rx="7" class="box"/>
+  <text x="382.0" y="221.5" class="t" text-anchor="middle">sdnreverb_surround</text>
+  <text x="382.0" y="239.5" class="d" text-anchor="middle">5.1 and 7.1</text>
+  <rect x="506" y="186" width="224" height="78" rx="7" class="box"/>
+  <text x="618.0" y="221.5" class="t" text-anchor="middle">sdnreverb_binaural</text>
+  <text x="618.0" y="239.5" class="d" text-anchor="middle">headphones</text>
+  <rect x="742" y="186" width="224" height="78" rx="7" class="box"/>
+  <text x="854.0" y="221.5" class="t" text-anchor="middle">sdnreverb_ambisonics</text>
+  <text x="854.0" y="239.5" class="d" text-anchor="middle">25 channels, AmbiX</text>
+  <path d="M174.0 124.0 L174.0 186.0" class="s" marker-end="url(#s)"/>
+  <path d="M258.0 225.0 L270.0 225.0" class="s" marker-end="url(#s)"/>
+  <path d="M494.0 225.0 L506.0 225.0" class="s" marker-end="url(#s)"/>
+  <path d="M730.0 225.0 L742.0 225.0" class="s" marker-end="url(#s)"/>
+  <text x="34.0" y="314.0" class="bt" text-anchor="start">Hosts</text>
+  <text x="974.0" y="314.0" class="rate" text-anchor="end">they find the controls by their names</text>
+  <rect x="34" y="326" width="460" height="78" rx="7" class="box"/>
+  <text x="264.0" y="353.0" class="t" text-anchor="middle">Web page</text>
+  <text x="264.0" y="371.0" class="d" text-anchor="middle">web/ · WebAssembly by faust-rs, in an AudioWorklet; its own</text>
+  <text x="264.0" y="388.0" class="d" text-anchor="middle">Ambisonic decoder for headphones and loudspeakers</text>
+  <rect x="518" y="326" width="448" height="78" rx="7" class="box"/>
+  <text x="742.0" y="353.0" class="t" text-anchor="middle">Plugin</text>
+  <text x="742.0" y="371.0" class="d" text-anchor="middle">plugin/ · C++ by faust-rs and iPlug2:</text>
+  <text x="742.0" y="388.0" class="d" text-anchor="middle">standalone, VST3, CLAP, Audio Unit</text>
+  <path d="M264.0 280.0 L264.0 326.0" class="s" marker-end="url(#s)"/>
+  <path d="M742.0 280.0 L742.0 326.0" class="s" marker-end="url(#s)"/>
+</svg>

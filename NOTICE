@@ -1,0 +1,49 @@
+Faust SDN, a Faust port of SDNReverb
+https://github.com/sletz/faust-sdn
+
+Copyright (C) 2026 Stéphane Letz (GRAME), for the port and what it adds.
+Copyright (C) 2026 Pemace Electro, for SDNReverb, the original reverb, its
+rooms and its presets: https://github.com/pemaceelectro-cmd/SDNReverb
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the
+Free Software Foundation (SPDX: GPL-3.0-only). It is distributed in the hope
+that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the file
+LICENSE, or https://www.gnu.org/licenses/.
+
+PATENT NOTICE. The scattering delay network method is patented in the United
+States (US 8,908,875, De Sena et al., in force until about 2032-11-28). The GPL
+does not grant a licence to this patent. The port uses the method as SDNReverb
+does. Read docs/PATENTS.md of SDNReverb, section 0, before distributing this
+program or anything made with it; the same file names the other methods, where
+they come from, and the patents its author knows of. It is not legal advice:
+https://github.com/pemaceelectro-cmd/SDNReverb/blob/main/docs/PATENTS.md
+
+The port is a modified version of SDNReverb 2.1.0 (the commit of
+reference/UPSTREAM_COMMIT), made in December 2026: its signal processing
+rewritten in Faust (dsp/), its presets converted (presets/), a new plugin
+(plugin/) and a new web page (web/). dsp/roomreverb.lib and dsp/roomtables.lib
+come from Faust VibeReverb, the port of VibeReverb by the same authors:
+https://github.com/sletz/faust-vibereverb
+plugin/third_party/vibeorgan/ScopedDenormals.h comes from VibeOrgan, by the
+author of SDNReverb, extended to AArch64.
+
+The method was published by Enzo De Sena, Hüseyin Hacıhabiboğlu, Zoran
+Cvetković and Julius O. Smith: "Efficient Synthesis of Room Acoustics via
+Scattering Delay Networks", IEEE/ACM Transactions on Audio, Speech, and Language
+Processing 23 (9), 2015.
+
+make parity uses SDNReverb and, on ARM machines, sse2neon (MIT license,
+https://github.com/DLTcollab/sse2neon). Neither is in this repository, nor in
+the plugin.
+
+The binaries of the plugin also contain:
+
+- iPlug2, Copyright (C) the iPlug 2 Developers (zlib-like license), with the
+  libraries it includes, among them NanoVG and MetalNanoVG (zlib), RtAudio and
+  RtMidi (MIT), and nlohmann/json (MIT): https://github.com/iPlug2/iPlug2
+- the VST3 SDK, Copyright (C) Steinberg Media Technologies GmbH (MIT license).
+  VST is a trademark of Steinberg Media Technologies GmbH.
+- CLAP and clap-helpers, Copyright (C) Alexandre Bique (MIT license).
+- the Roboto font, Copyright (C) Google (Apache License 2.0).

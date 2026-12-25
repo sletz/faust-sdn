@@ -1,0 +1,18 @@
+# Changes
+
+## 0.5.0
+
+First version: the Faust port of [SDNReverb](https://github.com/pemaceelectro-cmd/SDNReverb) 2.1.0.
+
+- **`sdnreverb.lib`**, a documented Faust library: a reverb computed from a room by a scattering delay network, in stereo, in 5.1 and 7.1, for
+  headphones, or in Ambisonics.
+- **Ambisonics**, a format that SDNReverb does not have: orders 1 to 4, in the AmbiX convention (ACN, SN3D). Each node of the network is heard
+  from its direction.
+- **A plugin** (iPlug2) for macOS and Windows: VST3, CLAP, Audio Unit, standalone application; 30 presets, and a drawing of the network.
+- **A web page** with the same programs in WebAssembly, and its own Ambisonic decoder for headphones and loudspeakers.
+- **Corrected**: at extreme settings the original could give values that are not numbers, or a sound that grows without end. The usual rooms
+  sound the same (README, "Corrected here").
+
+To know before installing: the method is patented in the United States until about 2032-11-28 (README, "Licence"). The macOS plugins are
+signed ad hoc and not notarized: run `xattr -dr com.apple.quarantine "Faust SDN"` on the unpacked folder. Nobody has played the Windows
+build yet.

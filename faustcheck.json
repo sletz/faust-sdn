@@ -1,0 +1,53 @@
+{
+  "includes": [
+    "dsp"
+  ],
+  "faustprobe": "rust",
+  "cases": [
+    {
+      "dsp": "dsp/sdnreverb.dsp",
+      "options": {
+        "clicks": {
+          "controls": "/(Input|Dry|Wet|Pre-delay|Early|Late|Diffuse|Width|Spatialization|Direct_in_wet|Output|Bypass|Size|Decay|Source_X|Listener_X|Listener_angle|Mic_angle|Room_shape|Wall_links|Rotunda_sides|First_order|Room_width|Diffusion|Line_diffusion|Mod_depth|Scatter_mod)$"
+        },
+        "jumps": {
+          "alone": false
+        }
+      }
+    },
+    {
+      "dsp": "tests/equalizer.dsp",
+      "options": {
+        "clicks": {
+          "hold": {
+            "On": 1,
+            "Gain": 12
+          }
+        }
+      }
+    }
+  ],
+  "options": {
+    "extremes": {
+      "faust": "faust-rs"
+    },
+    "jumps": {
+      "faust": "faust-rs"
+    },
+    "reinit": {
+      "faust": "faust-rs"
+    },
+    "long": {
+      "faust": "faust-rs"
+    },
+    "sr": {
+      "faust": "faust-rs"
+    },
+    "precision": {
+      "faust": "faust-rs"
+    },
+    "clicks": {
+      "faust": "faust-rs"
+    }
+  }
+}
