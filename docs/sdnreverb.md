@@ -135,13 +135,13 @@ faust-rs only.
 
 #### Usage
 
-```
+```faust
 _,_ : reverb.dryAndWet : _,_,_,_
 ```
 
 #### Example
 
-```
+```faust
 import("stdfaust.lib");
 sd = library("sdnreverb.lib");
 rr = library("roomreverb.lib");
@@ -160,7 +160,7 @@ process = chapel.dryAndWet : *(dry), *(dry), *(wet), *(wet) :> _, _ with {
 
 #### Test
 
-```
+```faust
 sd = library("sdnreverb.lib");
 no = library("noises.lib");
 reverb_test = no.noise, no.noise : sd.reverb[roomWidth = 8; roomLength = 11; roomHeight = 4; sourceX = 4; sourceY = 2; listenerX = 4; listenerY = 7; maxRate = 48000;].dryAndWet;
@@ -185,7 +185,7 @@ so be 15 % off.
 
 #### Usage
 
-```
+```faust
 _ : decayFilter(freq, time, delay) : _
 ```
 
@@ -202,7 +202,7 @@ Use double precision. A filter takes a second to compile with faust-rs, 20 with 
 
 #### Example
 
-```
+```faust
 import("stdfaust.lib");
 sd = library("sdnreverb.lib");
 rr = library("roomreverb.lib");
@@ -217,7 +217,7 @@ process = _ <: (si.bus(8) :> si.bus(4)) ~ (par(i, 4, line(i)) : rr.householder(4
 
 #### Test
 
-```
+```faust
 sd = library("sdnreverb.lib");
 de = library("delays.lib");
 no = library("noises.lib");
@@ -257,13 +257,13 @@ The levels are those of a source that is heard with a gain of 1 at 1 m. The meth
 
 #### Usage
 
-```
+```faust
 _ : shoebox.nodes : _,_,_,_,_,_
 ```
 
 #### Example
 
-```
+```faust
 import("stdfaust.lib");
 sd = library("sdnreverb.lib");
 
@@ -278,7 +278,7 @@ process = _ <: (box.direct : from(box.source)), (box.nodes : par(k, 6, from(box.
 
 #### Test
 
-```
+```faust
 sd = library("sdnreverb.lib");
 no = library("noises.lib");
 shoebox_test = no.noise : sd.shoebox[roomWidth = 5; roomLength = 7; roomHeight = 3; sourceX = 2; listenerX = 3; listenerY = 5;].nodes;
@@ -301,7 +301,7 @@ faust-rs only.
 
 #### Usage
 
-```
+```faust
 turns(most, states, count, block) : _
 ```
 
@@ -314,7 +314,7 @@ Where:
 
 #### Example
 
-```
+```faust
 import("stdfaust.lib");
 sd = library("sdnreverb.lib");
 
@@ -326,7 +326,7 @@ process = freq : sd.turns(512, 1, 0.45 * ma.SR / freq, partial) : *(0.2);
 
 #### Test
 
-```
+```faust
 sd = library("sdnreverb.lib");
 ma = library("maths.lib");
 turns_test = sd.turns(32, 1, 20, \(n).(\(phase).(ma.frac(phase + 110 * (n + 1) / ma.SR) <: _, sin(2 * ma.PI * _) / (n + 1))));
@@ -344,7 +344,7 @@ and below are together a spherical design of the degree 5: this is how `reverb` 
 
 #### Usage
 
-```
+```faust
 si.bus(4) : ambisonicSpread(N, ahead, leftward, upward, angle) : si.bus((N+1)^2)
 ```
 
@@ -356,7 +356,7 @@ Where:
 
 #### Example
 
-```
+```faust
 import("stdfaust.lib");
 sd = library("sdnreverb.lib");
 
@@ -368,7 +368,7 @@ process = par(p, 4, voice(p)) : sd.ambisonicSpread(3, cos(turn), sin(turn), 0.3,
 
 #### Test
 
-```
+```faust
 sd = library("sdnreverb.lib");
 os = library("oscillators.lib");
 ambisonicSpread_test = par(p, 4, os.osc(200 + 50 * p)) : sd.ambisonicSpread(2, 0.6, 0.64, 0.48, 30);
