@@ -58,10 +58,10 @@ template <class Get> std::vector<Point> corners(const Get &get, double w, double
     default: p = {{0, 0}, {w, 0}, {w, l}, {0, l}};
     }
     // Without the corners that are less than 1 cm from the one before, and turning the same way as a shoebox
-    const auto near = [](const Point &a, const Point &b) { return std::hypot(a.x - b.x, a.y - b.y) < .01; };
+    const auto touching = [](const Point &a, const Point &b) { return std::hypot(a.x - b.x, a.y - b.y) < .01; };
     std::vector<Point> kept;
-    for (const Point &q : p) if (kept.empty() || !near(q, kept.back())) kept.push_back(q);
-    while (kept.size() > 1 && near(kept.front(), kept.back())) kept.pop_back();
+    for (const Point &q : p) if (kept.empty() || !touching(q, kept.back())) kept.push_back(q);
+    while (kept.size() > 1 && touching(kept.front(), kept.back())) kept.pop_back();
     if (kept.size() < 3) return {{0, 0}, {w, 0}, {w, l}, {0, l}};
     double area = 0;
     for (std::size_t i = 0; i < kept.size(); ++i) { const Point &a = kept[i], &b = kept[(i + 1) % kept.size()]; area += a.x * b.y - a.y * b.x; }
