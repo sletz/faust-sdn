@@ -5,8 +5,9 @@ describes the port, its validation and its known differences.
 
 - `dsp/sdnreverb.lib` is the network and the whole reverb, a documented library. `dsp/roomreverb.lib` and `dsp/roomtables.lib` are the
   room: those of faust-vibereverb, with a few more values of the room and `scatteredField`. A correction of the room goes to both projects.
-- `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`, at the end of the library, work alone: `make blocks` checks them. The reverb shares `_beside` with the
-  last one, and has its own loop and its own losses, made for many lines at once.
+- `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`, at the end of the library, work alone: `make blocks` checks them. The reverb does not call them: it
+  computes one set of losses for all its lines, and its loop puts its results in tables. They share what both are made of: `_losses` and `_under`
+  (`decayFilter`), `_counted`, `_summed` and `_kept` (`turns`), `_apart` (`shoebox`), `_unit` and `_beside` (`ambisonicSpread`). Correct it there, once.
 - `dsp/sdnreverb.dsp` is the whole program; the surround, binaural and Ambisonic ones are the same with another `FORMAT`.
 - `plugin/` and `web/app.js` find the controls by their **labels**: a label that changes breaks both, and saved sessions.
 - `plugin/Network.h` and `web/network.js` draw the same network, `plugin/EqCurve.h` and `web/eq-curve.js` the same curves: change

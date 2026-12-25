@@ -111,16 +111,37 @@ _cubic(1, f) = (f + 1) * (f - 1) * (f - 2) / 2;
 _cubic(2, f) = (f + 1) * f * (2 - f) / 2;
 _cubic(3, f) = (f + 1) * f * (f - 1) / 6;
 
+// Places and vectors are functions of the axis i, from 0 to 2: how far two places are, and the vector of length 1.
+_apart(P, Q) = sqrt(sum(i, 3, _sq(P(i) - Q(i))));
+_unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
 // The place p, from 0 to 3, beside the unit vector d: a unit vector, the axis i of `d + aside * (across +- along)`.
-_beside(d, aside, p) = unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i) + (1 - (p & 2)) * along(i)))) with {
-  unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
+_beside(d, aside, p) = _unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i) + (1 - (p & 2)) * along(i)))) with {
   // two axes across the direction, the first one level, or along the room under the ceiling and over the floor
   steep = abs(d(2)) > sqrt(0.5);
   pole(0) = 0; pole(1) = steep; pole(2) = 1 - steep;
-  across = unit(\(i).(cross(pole, d, i)));
+  across = _unit(\(i).(cross(pole, d, i)));
   along(i) = cross(d, across, i);
   cross(a, b, i) = a((i + 1) % 3) * b((i + 2) % 3) - a((i + 2) % 3) * b((i + 1) % 3);
 };
+
+//*************************** Several turns in one sample ********************************
+// In a block that `ondemand` runs several times in each sample, `~` and `'` go from a turn to the next. The loop of `reverb` and
+// that of `turns` are made of these three.
+//*****************************************************************************************
+_counted(time, mask) = (\(y).(ba.if(time != time', 0, (y + 1) & mask))) ~ _; // the number of the turn, from 0 at each new sample
+_summed(first, x) = (\(y).(ba.if(first, 0, y) + x)) ~ _; // the sum of the turns, begun again at the turn where `first` is 1
+_kept(most, n, y) = rwtable(most, 0.0, int(n'), y, int(n)); // what y was at this turn in the sample before; y comes by a `~`, so one turn later
+
+//******************************* The losses of a delay **********************************
+// From 12 frequencies, 12 times and a delay (samples): the gains (dB) of the 12 sections and of the whole for each sample of delay, then
+// the longest delay that they serve for. The fit is made for a delay that loses 120 dB at most, and no section passes 200 dB.
+//*****************************************************************************************
+_losses = _named(25, \(l).((_part(l, 0, 24), fitted(l) : rr._decayFit) : par(k, 13, /(fitted(l))))) : _named(13, \(g).(_part(g, 0, 13), 200 / max(1e-9, rr._most(12, \(k).(abs(_nth(g, k))))))) with {
+  fitted(l) = _whole(min(_nth(l, 24), 2 * ma.SR * (_part(l, 12, 12) : ba.parallelMin(12))));
+};
+// A level (dB), lowered if a response whose highest gain is `top` would pass 0 dB with it. The margin is for what stands between the
+// frequencies where the response was looked at: it grows with the sum of the gains.
+_under(least, part, whole, top, all) = whole - max(0, whole + top + least + part * all + 0.03 * max(0, all - 60));
 
 //=============================== The reverb =========================================
 // The room, its source and its microphones are the fields of an environment.
@@ -345,7 +366,7 @@ reverb = environment {
     // what enters the network from the first source, and what a microphone would hear of it
     reflect(s) = sqrt(1 - rr._mean(5, \(b).(1 - 10 ^ (0.1 * room.lossAt(l, s, b + 4)))));
     sent = _sent(l, 0, node, room);
-    apart(P, Q) = _whole(sqrt(sum(i, 3, _sq(P(i) - Q(i)))));
+    apart(P, Q) = _whole(_apart(P, Q));
     dS = max(0.1, apart(node, S)); dR = max(0.05, apart(node, R));
     arriving = _linesOf(W, others, links, k);
     part = arriving * 0.25 * _sq((sent : !, _) * _pick(3, class(k), reflect));
@@ -356,13 +377,13 @@ reverb = environment {
     n = turn - 16 - W - others; inLines = n >= 0; at = max(0, n);
     to = _nodeOf(W, others, links, at);
     source = _comesFrom(W, links, to, at - _firstLine(W, others, links, to));
-    long = max(4, sqrt(sum(i, 3, _sq(placeOf(to, i) - placeOf(source, i)))) / room.soundOf(l) * ma.SR);
+    long = max(4, _apart(placeOf(to), placeOf(source)) / room.soundOf(l) * ma.SR);
     low = (\(y).(ba.if(inLines, ba.if(n == 0, long, min(y, long)), y))) ~ _; high = (\(y).(ba.if(inLines, ba.if(n == 0, long, max(y, long)), y))) ~ _;
   };
   // Way of the sound of a source to a node: distance (m) and gain, without the loss on the surface.
   _sent(l, s, node, room) = far, (room.beamOf(l) + (1 - room.beamOf(l)) * sum(i, 3, room.facingAt(l, i) * (node(i) - source(i))) / far) / far with {
     source(i) = _whole(ba.if(s, room.sourceAt(l, 1, i), room.sourceAt(l, 0, i)));
-    far = _whole(max(0.1, sqrt(sum(i, 3, _sq(node(i) - source(i))))));
+    far = _whole(max(0.1, _apart(node, source)));
   };
   geometries = 3 * MAXNODES + 12;
   ofGeometry(i) = theGeometry : ba.selector(i, geometries);
@@ -400,9 +421,7 @@ reverb = environment {
   // floor (`wallFilters` = 1). Two limits that a usual room does not meet: the fit is made for a delay that loses 120 dB at most, and
   // a gain does not pass 200 dB: a line that would ask more has the losses of a shorter one, the last value of the set.
   theDecays = (room.from(decaysAt, 4), room.position - decaysAt, meanLength, netLines, par(s, 3, linesOn(s)), par(s, 3, lengthOn(s)), room.theRoom) : ondemand(\(n, mean, lines).(_named(6 + rooms, \(l).(design(n, mean, lines, \(s).(_nth(l, s)), \(s).(_nth(l, 3 + s)), _part(l, 6, rooms)))))) with {
-    design(n, mean, lines, count, length, l) = (par(b, 12, room.freqAt(l, b)), par(b, 12, time(b)), fitted : rr._decayFit) : par(k, 13, /(fitted)) : _named(13, \(g).(par(s, 4, (par(k, 13, held(s, _nth(g, k))), held(s, longest(g)))))) with {
-      fitted = _whole(min(ref, 2 * ma.SR * (par(b, 12, time(b)) : ba.parallelMin(12))));
-      longest(g) = 200 / max(1e-9, rr._most(12, \(k).(abs(_nth(g, k)))));
+    design(n, mean, lines, count, length, l) = (par(b, 12, room.freqAt(l, b)), par(b, 12, time(b)), ref) : _losses : _named(14, \(g).(par(s, 4, par(k, 14, held(s, _nth(g, k)))))) with {
       held(s, x) = (\(y).(ba.if(n == s, x, y))) ~ _;
       on(s) = n == s;
       pick(f) = _pick(3, min(2, n), f);
@@ -432,13 +451,10 @@ reverb = environment {
   theColour = (room.at(colourAt), min(lossOf(3, 13), room.centroid * ma.SR), (theTops : ba.selector(32, tops)), middleTime, par(b, 12, freqOf(b)), par(k, 13, lossOf(3, k))) : ondemand(\(delay, top, middle).(_named(25, colour(max(0, delay), top, middle)))) with {
     colour(delay, top, middle, l) = par(k, 12, rr._decaySection(\(b).(_nth(l, b)), k, db(k))), ba.db2linear(min(even + 60 * delay / ma.SR / max(0.01, middle), 24 - top)) with {
       db(k) = _whole(_nth(l, 12 + k) * delay);
-      even = _under(_nth(l, 24) * delay, top, sum(k, 12, abs(db(k))));
+      even = _under(0.02, 0.005, _nth(l, 24) * delay, top, sum(k, 12, abs(db(k))));
     };
   };
   colourCoef(i, f) = theColour : ba.selector(f, 61);
-  // The level of a loop, lowered if its response would pass 0 dB. The margin is for what stands between the frequencies and the lengths
-  // where the response was looked at: it grows with the sum of the gains.
-  _under(whole, top, all) = whole - max(0, whole + top + 0.02 + 0.005 * all + 0.03 * max(0, all - 60));
 
   //---- How the microphones hear the nodes ----
   // The capsule c hears the node at P after a delay (samples) and with a gain; e: 0 for the sound itself, then the echo of the
@@ -448,7 +464,7 @@ reverb = environment {
     pattern = _whole(_pick(M, c, \(k).(room.patternAt(l, k))));
     to(i) = _whole(P(i) - capsule(i));
     far = _whole(max(0.05, sqrt(sum(i, 3, _sq(to(i))))));
-    dS = max(0.1, sqrt(sum(i, 3, _sq(P(i) - room.extraOf(l, i)))));
+    dS = max(0.1, _apart(P, room.extraOf(l)));
     cosine = _whole(sum(i, 3, axis(i) * to(i)) / far);
     from(0) = rr._heardFrom(0, pattern, cosine); from(1) = ba.if(c % 2, rr._heardFrom(2, 1, cosine), 1);
     strength = (pattern >= 0) * room.gainOf(l) * from(isEar) / (1 + far / dS) * echo(isEar, 1);
@@ -473,8 +489,7 @@ reverb = environment {
   // Ambisonics: the gains of the node at P in the channels, for the point p: V places at 30 degrees around it, then the node.
   directionsOf(l, P, p) = rr.ambisonicGains(ambisonicOrder, sum(i, 3, front(i) * u(i)), front(1) * u(0) - front(0) * u(1), u(2)) with {
     front(i) = room.axisAt(l, 0, i);
-    unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
-    d = unit(\(i).(P(i) - room.listenerAt(l, i)));
+    d = _unit(\(i).(P(i) - room.listenerAt(l, i)));
     // 0.402846: the 24 directions of six nodes along the axes are then a spherical design
     u = _beside(d, 0.402846 * (p < V), p);
   };
@@ -567,8 +582,6 @@ reverb = environment {
     theLines = (t <= N, x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h)
       : ondemand(\(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase).(\(turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all).(_named(settings, line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all)))));
   };
-  // The number of a turn, from 0 at each new sample.
-  _counted(time, mask) = (\(y).(ba.if(time != time', 0, (y + 1) & mask))) ~ _;
 
   // One reading: the capsule c hears the node k by the way e. The first ones, one for each node, also write in a memory what
   // left the nodes a sample ago: V versions of what is scattered, then the first reflection.
@@ -579,7 +592,7 @@ reverb = environment {
     result(1) = (last, sumSphere(0), sumSphere(1)) : ondemand(si.bus(2 * O));
     sumSphere(alone) = (firstOn | (1 - alone) | (writing > 0), k == 0, par(m, V + 1, reading(m)), weightOf(0), weightOf(1), k, writing, directed)
       : ondemand(\(new).(_named(V + 1, \(x).(\(w0, w1, k, writing).(_named(O, \(g).(par(c, O, summed(c)) with {
-        summed(c) = (\(y).(ba.if(new, 0, y) + w0 * set(0, c) + w1 * set(1, c))) ~ _;
+        summed(c) = _summed(new, w0 * set(0, c) + w1 * set(1, c));
         set(b, c) = ofSphere(alone, \(p).(rwtable(513, 0.0, int(ba.if(writing > 0, k + 32 * (writing - 1), 512)), _nth(g, c), int(k + 32 * (p + 8 * b))) * _nth(x, p)));
         ofSphere(0, f) = 0.5 * sum(p, V, f(p)); ofSphere(1, f) = f(V);
       }))))))) ;
@@ -600,10 +613,10 @@ reverb = environment {
     // the delay glides, the gain follows in 30 ms
     delay = again(\(y).(ba.if(waiting, d, y + aa.clip(-0.25, 0.25, d - y)))) with { d = min(aim(0), nodeRoom - 4); };
     gain = again(\(y).(ba.if(waiting, aim(1), y + (1 - exp(-1 / (0.03 * ma.SR))) * (aim(1) - y))));
-    again(f) = f ~ \(y).(rwtable(SLOTS, 0.0, int(slot'), y, int(slot)));
+    again(f) = f ~ _kept(SLOTS, slot);
     whole = int(delay); part = delay - whole;
     strength = gain * (age > whole + 2);
-    sumOf(m) = (\(y).(ba.if(first, 0, y) + reading(m))) ~ _;
+    sumOf(m) = _summed(first, reading(m));
   };
   SLOTS = 256 * 4 * (1 + (M > 4)); // 32 nodes, 8 ways, 4 or 8 capsules
   // Places in the list of the settings.
@@ -616,7 +629,7 @@ reverb = environment {
   line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h) = step ~ (_, _) : !, !, si.bus(V + 1) with {
     step(before, waves) = pressure, wave, par(m, V, left(whatLeaves(m))), left(entering) with {
       n = _counted(time, TURNS - 1);
-      held(y) = rwtable(TURNS, 0.0, int(n'), y, int(n)); // written one turn later
+      held = _kept(TURNS, n);
       again(f) = f ~ held;
       real = n < N; // the last turn, after all the lines, ends the last node
       clean = age > 0;
@@ -681,7 +694,7 @@ reverb = environment {
       second = j1 & 1; paired = second | (j1 + 1 < count1);
       angles = (turnNow, paired, (n - 1 - second) >> 1, turnDepth, turnPhase) : ondemand(\(paired, p, most, phase).(ba.if(paired, cos(a), 1), ba.if(paired, sin(a), 0) with { a = _whole(most * sin(2.39996 * p + phase * (1 + 0.29 / 16 * (p & 15)))); }));
       wave = ofLine(turnNow, (angles : _, !)) * arrives' + ofLine(turnNow, (angles : !, _)) * ba.if(second, arrives'', 0 - arrives);
-      whatLeaves(m) = (\(y).(ba.if(j1 == 0, 0, y) + weight(m) * wave)) ~ _;
+      whatLeaves(m) = _summed(j1 == 0, weight(m) * wave);
       weight(m) = rdtable(1024, versions(m), int(code1 & 1023));
       complete = (n > 0) & (j1 == count1 - 1);
       pressure = whatLeaves(0) + 0.5 * entering;
@@ -692,7 +705,7 @@ reverb = environment {
       entering = (real & (j >= count - 2), x0, x1, time, age, waiting, j == count - 1, (code >> 10) & 31, (designed : ba.selector(4, 6)), (designed : ba.selector(5, 6)), nowLine) : ondemand(\(x0, x1, time, age, waiting, right, k, wayTo, levelTo, now).(comes + comes' with {
         i = 2 * k + right;
         given(x) = rwtable(65, 0.0, int(ba.if(now, i, 64)), x, int(i));
-        again(f) = f ~ \(y).(rwtable(64, 0.0, int(i'), y, int(i)));
+        again(f) = f ~ _kept(64, i);
         after = again(\(y).(ba.if(waiting, given(wayTo), y + aa.clip(-0.25, 0.25, given(wayTo) - y))));
         strength = again(\(y).(ba.if(waiting, given(levelTo), y + (1 - exp(-1 / (0.03 * ma.SR))) * (given(levelTo) - y))));
         source(d) = rwtable(2 * POOLS, 0.0, int(right * POOLS + (time & (POOLS - 1))), ba.if(right, x1, x0), int(right * POOLS + ((time - d) & (POOLS - 1))));
@@ -708,7 +721,7 @@ reverb = environment {
   // The design of a line: what it is (its number in its node, how many there are, the node, the kind of surface), after how many
   // turns it takes the sound of the node where it starts and the wave that came back there, its length, then the way from a source.
   layout(n, W, others, links, N, h) = j | (count << 5) | (to << 10) | (class << 15), N + n - (_firstLine(W, others, links, from) + _linesOf(W, others, links, from) - 1),
-    N + n - (_firstLine(W, others, links, from) + _comesAs(W, links, from, to)), max(4, sqrt(sum(i, 3, _sq(P(i) - placeIn(h, from, i)))) / room.soundOf(l) * ma.SR),
+    N + n - (_firstLine(W, others, links, from) + _comesAs(W, links, from, to)), max(4, _apart(P, placeIn(h, from)) / room.soundOf(l) * ma.SR),
     aa.clip(1, POOLS - 8, ((way : _, !) - room.commonOf(l)) / room.soundOf(l) * ma.SR), sending * (way : !, _) * _pick(3, class, reflectIn(h)) with {
     l = roomIn(h);
     to = int(_nodeOf(W, others, links, n)); count = int(_linesOf(W, others, links, to)); j = int(n - _firstLine(W, others, links, to));
@@ -719,7 +732,7 @@ reverb = environment {
     way = _sent(l, j == count - 1, P, room);
   };
   // Its level: the losses of its length, or those of the surface.
-  levelOf(class, length, materials, low, high, h) = ba.db2linear(_under(whole, top, all)) with {
+  levelOf(class, length, materials, low, high, h) = ba.db2linear(_under(0.02, 0.005, whole, top, all)) with {
     set = ba.if(materials, class, 3); full = ba.if(materials, _pick(3, class, lengthIn(h)), length);
     limit = _pick(4, set, limitIn(h)); ref = min(limit, full);
     whole = _pick(4, set, \(s).(_nth(h, 4 + s))) * ref; all = _pick(4, set, \(s).(_nth(h, 8 + s))) * ref;
@@ -820,15 +833,9 @@ declare decayFilter author "Grame, after SDNReverb by Pemace Electro";
 declare decayFilter license "GPL-3.0-only";
 decayFilter(freq, time, delay) = (par(b, 12, freq(b)) : rr._bandsApart), par(b, 12, max(0.001, time(b))), max(1, delay), _
   : _named(25, \(l).(\(x).(design(l), x))) : _named(25, \(l).(filters(\(b).(_nth(l, b)), \(k).(_nth(l, 12 + k))))) with {
-  // the gains (dB) of the 12 sections and of the whole; the fit is made for a loss of 120 dB at most, and no section passes 200 dB
-  design(l) = _part(l, 0, 12), ((_part(l, 0, 24), fitted) : rr._decayFit : _named(13, \(g).(par(k, 13, _whole(_nth(g, k) * longer(g)))))) with {
-    asked = _nth(l, 24);
-    fitted = _whole(min(asked, 2 * ma.SR * (_part(l, 12, 12) : ba.parallelMin(12))));
-    longer(g) = _whole(min(asked / fitted, 200 / max(1e-9, rr._most(12, \(k).(abs(_nth(g, k)))))));
-  };
-  filters(place, gain) = seq(k, 12, section(k)) : *(ba.db2linear(gain(12) - max(0, gain(12) + rr._decayTop(place, gain) + margin(sum(k, 12, abs(gain(k))))))) with {
+  design(l) = _part(l, 0, 12), (l : _losses : _named(14, \(g).(par(k, 13, _whole(_nth(g, k) * min(_nth(l, 24), _nth(g, 13)))))));
+  filters(place, gain) = seq(k, 12, section(k)) : *(ba.db2linear(_under(1e-6, 0.02, gain(12), rr._decayTop(place, gain), sum(k, 12, abs(gain(k)))))) with {
     section(k) = rr._decaySection(place, k, gain(k)), _ : fi.tf22t;
-    margin(all) = 1e-6 + 0.02 * all + 0.03 * max(0, all - 60); // for what stands between the frequencies where the response was looked at
   };
 };
 
@@ -909,7 +916,7 @@ shoebox = environment {
     place(0) = (source(i) * near + listener(i) * far) / (near + far);
     far = max(0.01, abs(source(across) - plane)); near = max(0.01, abs(listener(across) - plane));
   };
-  between(P, Q) = max(0.1, sqrt(sum(i, 3, _sq(P(i) - Q(i)))));
+  between(P, Q) = max(0.1, _apart(P, Q));
   MAXDELAY = int(1.75 * maxSize / 300 * maxRate);
   steps(distance) = min(MAXDELAY, distance / soundSpeed * ma.SR);
 
@@ -982,11 +989,11 @@ turns(most, states, count, block) = si.bus(ins) : (N, time, N', si.bus(ins)) : o
   N = int(aa.clip(0, most, count));
   time = (+(1) : &((1 << 24) - 1)) ~ _;
   turn(time, before) = looped(states > 0) : par(o, outs, total) with {
-    n = (\(y).(ba.if(time != time', 0, y + 1))) ~ _;
+    n = _counted(time, (1 << 24) - 1);
     looped(1) = block(n) ~ par(s, states, held) : par(s, states, !), si.bus(outs);
     looped(0) = block(n);
-    held(y) = rwtable(most, 0.0, int(n'), y, int(n)) * (n < before);
-    total(x) = (\(y).(ba.if(n == 0, 0, y) + x)) ~ _;
+    held(y) = _kept(most, n, y) * (n < before);
+    total(x) = _summed(n == 0, x);
   };
 };
 
@@ -1037,5 +1044,5 @@ ambisonicSpread(N, ahead, leftward, upward, angle) = par(p, 4, sent(p)) :> si.bu
   gains(p) = rr.ambisonicGains(N, u(p, 0), u(p, 1), u(p, 2));
   u = _beside(d, tan(angle * ma.PI / 180) * sqrt(0.5));
   toward(i) = ba.take(i + 1, (ahead, leftward, upward));
-  d(i) = _whole(toward(i) / max(1e-9, rr._root(sum(a, 3, _sq(toward(a))))));
+  d = _unit(toward);
 };
