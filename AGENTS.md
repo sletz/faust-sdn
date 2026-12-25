@@ -5,6 +5,8 @@ describes the port, its validation and its known differences.
 
 - `dsp/sdnreverb.lib` is the network and the whole reverb, a documented library. `dsp/roomreverb.lib` and `dsp/roomtables.lib` are the
   room: those of faust-vibereverb, with a few more values of the room and `scatteredField`. A correction of the room goes to both projects.
+- `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`, at the end of the library, work alone: `make blocks` checks them. The reverb shares `_beside` with the
+  last one, and has its own loop and its own losses, made for many lines at once.
 - `dsp/sdnreverb.dsp` is the whole program; the surround, binaural and Ambisonic ones are the same with another `FORMAT`.
 - `plugin/` and `web/app.js` find the controls by their **labels**: a label that changes breaks both, and saved sessions.
 - `plugin/Network.h` and `web/network.js` draw the same network, `plugin/EqCurve.h` and `web/eq-curve.js` the same curves: change
@@ -16,7 +18,7 @@ describes the port, its validation and its known differences.
 ## Rules
 
 1. **The C++ of SDNReverb is the reference.** A change of `dsp/` runs `make check`, `make check-robust`, `make web`, `make web-test`,
-   `make plugin plugin-test`, `make ambisonics`, `make web-parity` and `make parity`. Bounds are not loosened to pass; a deliberate departure goes
+   `make plugin plugin-test`, `make ambisonics`, `make blocks`, `make web-parity` and `make parity`. Bounds are not loosened to pass; a deliberate departure goes
    into *Known differences* or *Corrected here* of the README.
 2. **Double precision**, compiled with `--timeout 0`. Only faust-rs compiles this project: the network needs `ondemand`.
 3. **The number of lines is a clock**, not a size: `(N, x) : ondemand(line)` runs `N` times in a sample. Inside, `'` is the line before, not the

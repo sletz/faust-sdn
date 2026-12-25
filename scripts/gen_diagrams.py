@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The diagrams of the documentation of sdnreverb.lib, docs/images/sdnreverb-{room,node,model,turns,sphere,library}.svg, in the
-style of those of faust-kickback. `make diagrams` writes them. The networks are those of web/network.js, computed by node."""
+"""The diagrams of the documentation of sdnreverb.lib, docs/images/sdnreverb-{room,node,model,turns,sphere,blocks,library}.svg, in the
+style of those of faust-kickback. `make diagrams` writes them. The networks are those of web/network.js, computed by node; the curve of the decay filter is measured by faustprobe."""
 import json
 import math
 import os
@@ -395,7 +395,7 @@ def library():
     d = Drawing(440, 'The files of the port',
                 'The three libraries, the four programs that use them, and the page and the plugin that run these programs.')
     d.band(10, 130, 1, 'Libraries', 'dsp/*.lib')
-    d.box(34, 46, 280, 78, 'sdnreverb.lib', 'the network, its design', 'f:sd.reverb', key=True)
+    d.box(34, 46, 280, 78, 'sdnreverb.lib', 'the network, its design; four blocks', 'f:sd.reverb  sd.shoebox  sd.turns ...', key=True)
     d.box(360, 46, 280, 78, 'roomreverb.lib', 'the room, its images, its microphones,', 'the equalizer: from faust-vibereverb')
     d.box(686, 46, 280, 78, 'roomtables.lib', 'random times of the echoes')
     d.arrow((360, 85), (314, 85))
@@ -414,5 +414,121 @@ def library():
     d.save('sdnreverb-library.svg')
 
 
-for f in (room, node, model, turns, sphere, library):
+def responses(name, *points):
+    """The gain (dB) of a program of tests/blocks.dsp at N frequencies from A to B."""
+    n, a, b = points
+    done = subprocess.run([os.environ.get('FAUSTPROBE', 'faustprobe'), '--double', '-I', 'dsp', '--sr', '48000', '-n', '96000', '--freqresp', f'{n}:{a}:{b}', '-pn', name, 'tests/blocks.dsp'],
+                          capture_output=True, text=True, cwd=ROOT)
+    if done.returncode:
+        raise SystemExit(done.stderr)
+    return [tuple(map(float, l.split(',')[:2])) for l in done.stdout.splitlines() if re.match(r'\d', l)]
+
+
+def blocks():
+    d = Drawing(760, 'The four blocks',
+                'decayFilter gives a loop the decay time asked in each band; shoebox is a small network of six nodes; turns runs a block as many times as a signal says; '
+                'ambisonicSpread sends four sounds around a direction.')
+    for x, y, n, name, what in ((10, 10, 1, 'decayFilter', 'the losses of a loop'), (505, 10, 2, 'shoebox', 'six nodes, thirty lines'),
+                                (10, 385, 3, 'turns', 'as many turns as a signal says'), (505, 385, 4, 'ambisonicSpread', 'a wide source')):
+        d.bands.append(f'  <rect x="{x}" y="{y}" width="485" height="365" rx="10" class="b{n}"/>')
+        d.text(x + 24, y + 28, name, 'bt', 'start')
+        d.text(x + 461, y + 28, what, 'rate', 'end')
+
+    # decayFilter: the times asked, and those that a loop has with the response of the filter
+    freq, time = (63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000), (3.4, 3.2, 3.0, 2.7, 2.4, 2.2, 2.0, 1.8, 1.6, 1.3, 1.0, 0.7)
+    X, Y = lambda f: 62 + 400 * math.log(f / 50) / math.log(13000 / 50), lambda t: 330 - 47 * t
+    for t in range(5):
+        d.line((62, Y(t)), (462, Y(t)))
+        d.text(52, Y(t) + 4, f'{t} s', 'l', 'end')
+    for f, label in ((63, '63'), (250, '250'), (1000, '1000'), (4000, '4000'), (10000, '10000 Hz')):
+        d.text(X(f), 350, label, 'l')
+    d.line(*((X(f), Y(-60 * 2000 / 48000 / g)) for f, g in responses('usual', 90, 55, 12000)), cls='g1')
+    for f, t in zip(freq, time):
+        d.dot(X(f), Y(t), 'ig', 4.2)
+    d.dot(250, 84, 'ig', 4.2)
+    d.text(262, 88, 'time asked in each band', 'd', 'start')
+    d.line((238, 106), (256, 106), cls='g1')
+    d.text(262, 110, 'time that the loop has', 'd', 'start')
+    d.text(262, 128, '(a loop of 2000 samples)', 'l', 'start')
+
+    # shoebox: the usual room, from above
+    k, x0, y0 = 25.0, 545.0, 70.0
+    W, L, S, M = 8, 11, (2.6, 2.0), (5.2, 7.4)
+    P = lambda p: (x0 + k * p[0], y0 + k * p[1])
+    def node(axis, plane):
+        far, near = abs(S[axis] - plane), abs(M[axis] - plane)
+        q = [(S[i] * near + M[i] * far) / (near + far) for i in range(2)]
+        q[axis] = plane
+        return tuple(q)
+    walls = [node(0, 0), node(0, W), node(1, 0), node(1, L)]
+    over = lambda h, zs=1.6, zl=1.2: tuple((S[i] * abs(zl - h) + M[i] * abs(zs - h)) / (abs(zs - h) + abs(zl - h)) for i in range(2))
+    others = [over(4), over(0)]
+    d.add(f'<rect x="{x0}" y="{y0}" width="{k * W}" height="{k * L}" class="room"/>')
+    nodes = walls + others
+    for i in range(6):
+        for j in range(i):
+            d.line(P(nodes[i]), P(nodes[j]), cls='link')
+    d.line(P((0, 0)), P((W, 0)), P((W, L)), P((0, L)), cls='wall', close=True)
+    for q in walls:
+        d.dot(*P(q), 'ic', 5)
+    d.dot(*P(others[0]), 'ring', 8)
+    d.dot(*P(others[1]), 'ring', 4.5)
+    d.who(*P(S), 'S', 'ig')
+    d.who(*P(M), 'L', 'is')
+    tx = 772
+    for i, (a, b) in enumerate((('direct', 'from S to L'), ('nodes', 'six sounds, one from each surface'), ('wall(k)', 'what a surface does to a wave:'), ('', 'a gain, a filter, yours'),
+                                ('directionOf', 'to send each one to its side'))):
+        y = 92 + 0 * i + [0, 44, 88, 106, 150][i]
+        if a:
+            d.text(tx, y, a, 'k', 'start')
+            d.text(tx, y + 17, b, 'd', 'start')
+        else:
+            d.text(tx, y + 17, b, 'd', 'start')
+    d.dot(tx + 5, 290, 'ic', 5)
+    d.text(tx + 20, 294, 'a wall', 'l', 'start')
+    d.dot(tx + 5, 312, 'ring', 8)
+    d.text(tx + 20, 316, 'the ceiling', 'l', 'start')
+    d.dot(tx + 5, 334, 'ring', 4.5)
+    d.text(tx + 20, 338, 'the floor', 'l', 'start')
+
+    # turns: the partials of a sawtooth under 0.45 SR
+    d.box(34, 430, 214, 92, 'block(n)', 'the state of the turn n', 'and the inputs come in;', 'its new state goes out', 'k:n = 0 .. count - 1', key=True)
+    d.box(284, 430, 187, 92, 'Tables', 'a state for each turn,', 'from a sample to the next')
+    d.arrow((248, 458), (284, 458))
+    d.arrow((284, 494), (248, 494))
+    d.text(34, 562, 'The partials of a sawtooth, up to 0.45 SR', 't', 'start')
+    for i, f in enumerate((110, 220, 440, 1000)):
+        n, y = int(0.45 * 44100 / f), 580 + 34 * i
+        d.text(96, y + 16, f'{f} Hz', 'd', 'end')
+        d.add(f'<rect x="108" y="{y}" width="{n * 1.6:.1f}" height="22" rx="4" class="ic"/>')
+        d.text(118 + n * 1.6, y + 16, f'{n} turns', 't', 'start')
+    d.text(34, 734, 'The time that is spent follows the number of turns.', 'd', 'start')
+
+    # ambisonicSpread: the listener, the middle, the four sounds on a circle at 30 degrees, seen from the side and a little above
+    lx, ly = 580.0, 648.0
+    far, turn, tilt = 285.0, math.radians(20), math.radians(24)
+    def seen(v):   # ahead, leftward, upward -> the drawing
+        a, l, u = v
+        return lx + a * math.cos(turn) - l * math.sin(turn), ly - u * math.cos(tilt) - (a * math.sin(turn) + l * math.cos(turn)) * math.sin(tilt)
+    aim = math.radians(12)
+    mid = (math.cos(aim), 0, math.sin(aim)); side = (0, 1, 0); up = (-math.sin(aim), 0, math.cos(aim))
+    def around(t, r=math.radians(30)):
+        return tuple(far * (math.cos(r) * mid[i] + math.sin(r) * (math.cos(t) * side[i] + math.sin(t) * up[i])) for i in range(3))
+    d.line(*(seen(around(2 * math.pi * i / 72)) for i in range(72)), cls='thin dash', close=True)
+    four = [seen(around(math.radians(45 + 90 * i))) for i in range(4)]
+    for q in four:
+        d.line((lx, ly), q, cls='link')
+    d.line((lx, ly), seen(tuple(far * c for c in mid)), cls='c')
+    for i, q in enumerate(four):
+        d.dot(*q, 'ic', 6)
+        d.text(q[0] + 13, q[1] + 5, f'sound {i + 1}', 't', 'start')
+    d.dot(*seen(tuple(far * c for c in mid)), 'ig', 5)
+    d.text(seen(tuple(far * c for c in mid))[0] + 11, seen(tuple(far * c for c in mid))[1] + 5, 'the direction', 'gt', 'start')
+    d.who(lx, ly, 'L', 'is')
+    d.text(529, 712, 'Four versions that have little in common, at the same', 'd', 'start')
+    d.text(529, 730, 'angle from the direction, make a wide source.', 'd', 'start')
+    d.save('sdnreverb-blocks.svg')
+
+
+for f in (room, node, model, turns, sphere, blocks, library):
     f()

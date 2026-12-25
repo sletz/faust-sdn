@@ -66,6 +66,19 @@ control moves, and so do the lines, one after the other, as many times in a samp
 `-double --timeout 0`; it takes some 15 seconds on an Apple M5 and some 3 GB of memory. Every field is documented in [docs/sdnreverb.md](docs/sdnreverb.md);
 `make check-lib` compiles and runs what the documentation shows.
 
+### Its blocks
+
+Four parts of the library work alone, in other programs. All but `turns` also compile with the C++ `faust`.
+
+| | |
+| --- | --- |
+| `sd.decayFilter(freq, time, delay)` | the losses of a loop, from a decay time in each of 12 bands: for a comb, a string, a feedback delay network. Its gain stays under 0 dB |
+| `sd.shoebox` | a small network, written plainly: six surfaces, 30 lines, and what each surface does to a wave is a block of yours. 0.9 % of a core with simple gains |
+| `sd.turns(most, states, count, block)` | `sum(n, count, block(n))` where `count` is a signal: partials, filters or voices in a number that changes, for a time that follows it |
+| `sd.ambisonicSpread(N, ahead, leftward, upward, angle)` | four sounds around a direction, for a wide source in Ambisonics |
+
+![The four blocks](docs/images/sdnreverb-blocks.svg)
+
 ## The plugin
 
 The [releases](https://github.com/sletz/faust-sdn/releases) are for macOS (Apple silicon and Intel) and Windows. The binaries are **not
@@ -200,6 +213,21 @@ format of the port:
 | Diffuse field: highest correlation of two channels among 25 (0: independent) | 0.06 |
 
 The late sound does come from the nodes: the 24 directions of a shoebox explain 94 % of the products of its 25 channels, two by two.
+
+### The blocks, against the theory
+
+`make blocks` compares each one with a computation that shares nothing with it:
+
+| | Worst difference |
+| --- | ---: |
+| `decayFilter`: gain in the 12 bands, for losses of 0.7 to 3.6 dB | 0.04 dB |
+| `decayFilter`: highest gain at 5800 random settings, at four sample rates | under 0 dB |
+| `shoebox`: response of the six nodes against the equations of the network, solved at 400 frequencies | -248 dB |
+| `shoebox`: gain of the first reflections against 1 / distance of the image | 2 x 10^-16 |
+| `turns`: against `sum()`, while the number of turns changes | 5 x 10^-14 |
+| `ambisonicSpread`: gains against the spherical harmonics | 7 x 10^-16 |
+
+### The page
 
 `make web-test` checks the decoders of the page: the points of the sphere to -313 dB of the harmonics, the loudspeakers of a file to -141 dB of their
 matrix, and the Faust program of a file to 9 x 10^-17.

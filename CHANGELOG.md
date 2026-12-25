@@ -1,5 +1,14 @@
 # Changes
 
+## 0.6.0
+
+The library has four more public blocks, which work without the reverb. The reverb, the plugin and the page sound the same as in 0.5.0.
+
+- **`decayFilter`**: the losses of a loop, from a decay time in each of 12 bands; its gain stays under 0 dB.
+- **`shoebox`**: a small scattering delay network, written plainly: six nodes, 30 lines. It also compiles with the C++ `faust`.
+- **`turns`**: runs a block as many times in a sample as a signal says, and adds the results (faust-rs only).
+- **`ambisonicSpread`**: four sounds around a direction, for a wide source in Ambisonics.
+
 ## 0.5.0
 
 First version: the Faust port of [SDNReverb](https://github.com/pemaceelectro-cmd/SDNReverb) 2.1.0.

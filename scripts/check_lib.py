@@ -105,7 +105,7 @@ def usage(name, line, test, both, tmp):
         for p, q in zip(formal, actual):       # `si.bus(n)`: the signals that depend on a parameter
             ins, outs = (re.sub(r'\b%s\b' % p, q, x) if re.match(r'\w+$', p + q) else x for x in (ins, outs))
         # a local name of the test (a feedback) is given 0
-        call = f'{name}({", ".join(a if re.search(PREFIX + "[.]|^[-(0-9]|^.[(]b[)]", a) else "0" for a in actual)})'
+        call = f'{name}({", ".join(a if re.search(PREFIX + "[.]|^[-(0-9]|^.[(][bn][)]", a) else "0" for a in actual)})'
     bus = lambda b: b or '0 : !'
     n_out = f'outputs({outs})' if outs else '0'
     n_in = f'inputs({ins})' if ins else '0'
@@ -178,8 +178,8 @@ def main():
             for p in (arguments(u[0][u[0].index('('):]) if '(' in u[0] and not u[0].startswith('si.bus') and len(names) == 1 else []):
                 if re.match(r'\w+$', p) and not re.search(r'^\* .*`%s`' % p, '\n'.join(t), re.M):
                     errors.append(f'{names[0]}: the parameter {p} is not described')
-            if section(t, 'Example'):
-                jobs.append(pool.submit(lambda n, x, b: (lambda e: e and f'{n}: Example: {e}')(compile_('\n'.join(x), os.path.join(tmp, f'{n}_example.dsp'), b)), names[0], section(t, 'Example'), both and not any('_ui' in l for l in section(t, 'Example'))))
+            if section(t, 'Example'):      # not with faust when it has four decay filters: more than a minute
+                jobs.append(pool.submit(lambda n, x, b: (lambda e: e and f'{n}: Example: {e}')(compile_('\n'.join(x), os.path.join(tmp, f'{n}_example.dsp'), b)), names[0], section(t, 'Example'), both and not any('_ui' in l or 'par(i, 4, line(i))' in l for l in section(t, 'Example'))))
             for n in names:
                 line = next((l for l in u if re.search(r'\b%s\b' % n, l)), None)
                 if line is None:

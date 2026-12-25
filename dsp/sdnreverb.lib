@@ -14,7 +14,7 @@
 // SDNReverb is the same reverb with another late field. A copy of it, with a few more values of the
 // room, is beside this library.
 //
-// This library needs faust-rs: the design of the network is computed while the sound runs, by blocks that
+// `reverb` needs faust-rs: the design of the network is computed while the sound runs, by blocks that
 // `ondemand` runs only when a parameter has changed, and its lines, whose number depends on the
 // room, are computed one after the other by a block that `ondemand` runs as many times as there are lines, for each sample.
 //
@@ -54,6 +54,12 @@
 //
 // ![Six nodes around the listener, with four directions around each](images/sdnreverb-sphere.svg)
 //
+// #### The blocks
+//
+// ![A filter for the losses of a loop, a small network, a loop of a variable number of turns, a wide source in Ambisonics](images/sdnreverb-blocks.svg)
+//
+// Four parts work alone, in other programs: `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`. All but `turns` also compile with the C++ `faust`.
+//
 // #### Files
 //
 // ![The libraries, the programs, the page and the plugin](images/sdnreverb-library.svg)
@@ -62,13 +68,14 @@ declare name "Scattering delay network library";
 declare author "Grame, after SDNReverb by Pemace Electro";
 declare copyright "Copyright (C) 2026 Pemace Electro (SDNReverb), Grame (Faust port)";
 declare license "GPL-3.0-only";
-declare version "0.5.0";
+declare version "0.6.0";
 
 ma = library("maths.lib");
 ba = library("basics.lib");
 si = library("signals.lib");
 ro = library("routes.lib");
 de = library("delays.lib");
+fi = library("filters.lib");
 aa = library("aanl.lib");
 mm = library("maxmsp.lib");
 rr = library("roomreverb.lib");
@@ -103,6 +110,17 @@ _cubic(0, f) = f * (f - 1) * (2 - f) / 6;
 _cubic(1, f) = (f + 1) * (f - 1) * (f - 2) / 2;
 _cubic(2, f) = (f + 1) * f * (2 - f) / 2;
 _cubic(3, f) = (f + 1) * f * (f - 1) / 6;
+
+// The place p, from 0 to 3, beside the unit vector d: a unit vector, the axis i of `d + aside * (across +- along)`.
+_beside(d, aside, p) = unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i) + (1 - (p & 2)) * along(i)))) with {
+  unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
+  // two axes across the direction, the first one level, or along the room under the ceiling and over the floor
+  steep = abs(d(2)) > sqrt(0.5);
+  pole(0) = 0; pole(1) = steep; pole(2) = 1 - steep;
+  across = unit(\(i).(cross(pole, d, i)));
+  along(i) = cross(d, across, i);
+  cross(a, b, i) = a((i + 1) % 3) * b((i + 2) % 3) - a((i + 2) % 3) * b((i + 1) % 3);
+};
 
 //=============================== The reverb =========================================
 // The room, its source and its microphones are the fields of an environment.
@@ -457,15 +475,8 @@ reverb = environment {
     front(i) = room.axisAt(l, 0, i);
     unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
     d = unit(\(i).(P(i) - room.listenerAt(l, i)));
-    // two axes across the direction, the first one level, or along the room under the ceiling and over the floor
-    steep = abs(d(2)) > sqrt(0.5);
-    pole(0) = 0; pole(1) = steep; pole(2) = 1 - steep;
-    across = unit(\(i).(cross(pole, d, i)));
-    along(i) = cross(d, across, i);
-    cross(a, b, i) = a((i + 1) % 3) * b((i + 2) % 3) - a((i + 2) % 3) * b((i + 1) % 3);
     // 0.402846: the 24 directions of six nodes along the axes are then a spherical design
-    aside = 0.402846 * (p < V);
-    u = unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i) + (1 - (p & 2)) * along(i))));
+    u = _beside(d, 0.402846 * (p < V), p);
   };
   // When they are written (0: not now, else 1 + the point + 8 * the set), which set is heard, and whether the first reflections are.
   sphereSettings = room.from(directionsAt, V + 1) * (1 + (room.position - directionsAt) + 8 * room.turn), room.heard, (firstOrder > 0) | (soft(firstOrder > 0) > 1e-9);
@@ -749,4 +760,282 @@ reverb = environment {
   };
   level(x) = room.level(x);
   dryAndWet = parts : si.bus(O), ro.interleave(O, 2) : si.bus(O), par(o, O, +);
+};
+
+//=============================== Blocks ==============================================
+// Parts of a reverb, and of other things: each one works without the reverb above.
+//=====================================================================================
+//----------------------`(sd.)decayFilter`----------------------------------------------
+// The filter of a loop: a sound that goes round by a delay line and by this filter dies away in the time that is asked in each of 12
+// bands. It serves for a comb, a string, a feedback delay network, or any loop.
+//
+// It has 12 sections of the second order, two shelves and ten bells, whose gains are found by least squares. Its gain stays
+// under 0 dB at every frequency, whatever the times: the loop cannot grow.
+//
+// The error of the gain is of a few hundredths of the largest loss: 0.04 dB for losses of 0.7 to 3.5 dB. A band that lasts ten times longer than another may
+// so be 15 % off.
+//
+// #### Usage
+//
+// ```
+// _ : decayFilter(freq, time, delay) : _
+// ```
+//
+// Where:
+//
+// * `freq`: a function that gives the frequency (Hz) of the band `b`, from 0 to 11, in ascending order; the filter keeps them a third of an octave apart at least
+// * `time`: a function that gives the time (s) in which the band `b` falls by 60 dB
+// * `delay`: length of the loop (samples)
+//
+// Constant parameters are free: the filter is designed once. With sliders, it is designed in each block, which takes three times the time of the filter itself with blocks
+// of 64 samples. With a signal that moves in each sample, as a smoothed slider, it is designed in each sample: 200 times the time. Do not smooth the parameters.
+//
+// Use double precision. A filter takes a second to compile with faust-rs, 20 with faust.
+//
+// #### Example
+//
+// ```
+// import("stdfaust.lib");
+// sd = library("sdnreverb.lib");
+// rr = library("roomreverb.lib");
+//
+// // four delay lines that feed each other: the bass lasts 4 s, the treble 1 s
+// freq(b) = 63 * 1.6 ^ b;
+// time(b) = 4 - 3 * b / 11.0;
+// length(i) = ba.take(i + 1, (1427, 1753, 2099, 2503));
+// line(i) = de.delay(4096, length(i) - 1) : sd.decayFilter(freq, time, length(i));
+// process = _ <: (si.bus(8) :> si.bus(4)) ~ (par(i, 4, line(i)) : rr.householder(4)) :> *(0.25);
+// ```
+//
+// #### Test
+//
+// ```
+// sd = library("sdnreverb.lib");
+// de = library("delays.lib");
+// no = library("noises.lib");
+// decayFilter_test = no.noise * 0.1 : + ~ (de.delay(2048, 999) : sd.decayFilter(\(b).(63 * 1.6 ^ b), \(b).(3 - b / 5), 1000));
+// ```
+//--------------------------------------------------------------------------------------
+declare decayFilter author "Grame, after SDNReverb by Pemace Electro";
+declare decayFilter license "GPL-3.0-only";
+decayFilter(freq, time, delay) = (par(b, 12, freq(b)) : rr._bandsApart), par(b, 12, max(0.001, time(b))), max(1, delay), _
+  : _named(25, \(l).(\(x).(design(l), x))) : _named(25, \(l).(filters(\(b).(_nth(l, b)), \(k).(_nth(l, 12 + k))))) with {
+  // the gains (dB) of the 12 sections and of the whole; the fit is made for a loss of 120 dB at most, and no section passes 200 dB
+  design(l) = _part(l, 0, 12), ((_part(l, 0, 24), fitted) : rr._decayFit : _named(13, \(g).(par(k, 13, _whole(_nth(g, k) * longer(g)))))) with {
+    asked = _nth(l, 24);
+    fitted = _whole(min(asked, 2 * ma.SR * (_part(l, 12, 12) : ba.parallelMin(12))));
+    longer(g) = _whole(min(asked / fitted, 200 / max(1e-9, rr._most(12, \(k).(abs(_nth(g, k)))))));
+  };
+  filters(place, gain) = seq(k, 12, section(k)) : *(ba.db2linear(gain(12) - max(0, gain(12) + rr._decayTop(place, gain) + margin(sum(k, 12, abs(gain(k))))))) with {
+    section(k) = rr._decaySection(place, k, gain(k)), _ : fi.tf22t;
+    margin(all) = 1e-6 + 0.02 * all + 0.03 * max(0, all - 60); // for what stands between the frequencies where the response was looked at
+  };
+};
+
+//----------------------`(sd.)shoebox`--------------------------------------------------
+// A small scattering delay network, written plainly: the six surfaces of a rectangular room, a node on each, 30 delay lines between
+// them. The direct sound and the first reflections come at their time and with their level, as the images of the source would give them;
+// the following ones are an approximation, denser and denser. `reverb`, above, does more, for ten times the time.
+//
+// This environment has one field per parameter, with its usual value; replace those of your room between brackets. The surfaces are, from 0 to 5: left,
+// right, front, back, floor, ceiling.
+//
+// | Field | Value |
+// | --- | --- |
+// | `roomWidth`, `roomLength`, `roomHeight` | m |
+// | `sourceX`, `sourceY`, `sourceZ` | m, from the left, from the front, from the floor |
+// | `listenerX`, `listenerY`, `listenerZ` | m |
+// | `wall(k)` | what the surface `k` does to a wave that it sends back: a gain, a filter. It must not amplify; `_` loses nothing. It is computed 5 times for each surface |
+// | `soundSpeed` | m/s |
+// | `maxSize`, `maxRate` | largest dimension (m) and highest sample rate (Hz) to reserve memory for; known at compile time |
+//
+// Its blocks and its values:
+//
+// | Field | Value |
+// | --- | --- |
+// | `direct` | from the sound of the source, the direct sound: one input, one output |
+// | `nodes` | from the sound of the source, what the listener hears from each surface: one input, six outputs |
+// | `node(k, i)`, `source(i)`, `listener(i)` | their places (m), by the axis `i`: 0 across the room, 1 along it, 2 up |
+// | `directionOf(P, i)` | direction of the place `P` from the listener, who looks to the front: `i` is 0 ahead, 1 to the left, 2 up |
+//
+// The levels are those of a source that is heard with a gain of 1 at 1 m. The method is patented in the United States: see the start of this page.
+//
+// #### Usage
+//
+// ```
+// _ : shoebox.nodes : _,_,_,_,_,_
+// ```
+//
+// #### Example
+//
+// ```
+// import("stdfaust.lib");
+// sd = library("sdnreverb.lib");
+//
+// // a room of 6 by 8 m in stereo: each surface is heard from its side
+// box = sd.shoebox[
+//   roomWidth = 6; roomLength = 8; roomHeight = 3; sourceX = 2; sourceY = 2; listenerX = 3.5; listenerY = 6;
+//   wall(k) = fi.lowpass(1, 7000) : *(0.93);
+// ];
+// from(P) = _ <: *(sqrt(0.5 + left)), *(sqrt(0.5 - left)) with { left = 0.5 * box.directionOf(P, 1); };
+// process = _ <: (box.direct : from(box.source)), (box.nodes : par(k, 6, from(box.node(k)))) :> _, _;
+// ```
+//
+// #### Test
+//
+// ```
+// sd = library("sdnreverb.lib");
+// no = library("noises.lib");
+// shoebox_test = no.noise : sd.shoebox[roomWidth = 5; roomLength = 7; roomHeight = 3; sourceX = 2; listenerX = 3; listenerY = 5;].nodes;
+// ```
+//--------------------------------------------------------------------------------------
+declare shoebox author "Grame, after the method of De Sena, Hacihabiboglu, Cvetkovic and Smith";
+declare shoebox license "GPL-3.0-only";
+shoebox = environment {
+  roomWidth = 8; roomLength = 11; roomHeight = 4;
+  sourceX = 4; sourceY = 2; sourceZ = 1.6;
+  listenerX = 4; listenerY = 7; listenerZ = 1.2;
+  wall(k) = *(0.9);
+  soundSpeed = 343; maxSize = 30; maxRate = 192000;
+
+  // places, functions of the axis: 0 across the room, 1 along it, 2 up
+  size(i) = ba.take(i + 1, (roomWidth, roomLength, roomHeight));
+  source(i) = ba.take(i + 1, (sourceX, sourceY, sourceZ));
+  listener(i) = ba.take(i + 1, (listenerX, listenerY, listenerZ));
+  // the node of a surface is where a ray from the source meets it on its way to the listener
+  node(k, i) = place(i == across) with {
+    across = int(k / 2); plane = (k % 2) * size(across);
+    place(1) = plane;
+    place(0) = (source(i) * near + listener(i) * far) / (near + far);
+    far = max(0.01, abs(source(across) - plane)); near = max(0.01, abs(listener(across) - plane));
+  };
+  between(P, Q) = max(0.1, sqrt(sum(i, 3, _sq(P(i) - Q(i)))));
+  MAXDELAY = int(1.75 * maxSize / 300 * maxRate);
+  steps(distance) = min(MAXDELAY, distance / soundSpeed * ma.SR);
+
+  direct = de.fdelay3(MAXDELAY, steps(between(source, listener))) : /(between(source, listener));
+
+  // the wave n = 5 * k + j leaves the node k for its neighbour j
+  neighbour(k, j) = j + (j >= k);
+  nodes = _ <: par(k, 6, comes(k)) : (bySurface : par(k, 6, junction(k)) : apart) ~ par(k, 6, par(j, 5, line(k, j))) : par(n, 30, !), par(k, 6, heard(k)) with {
+    comes(k) = de.fdelay3(MAXDELAY, steps(between(source, node(k)))) : /(between(source, node(k)));
+    line(k, j) = de.fdelay1a(MAXDELAY, max(0.5, steps(between(node(k), node(neighbour(k, j)))) - 1));
+    heard(k) = de.fdelay3(MAXDELAY, steps(between(node(k), listener))) : /(1 + between(node(k), listener) / between(source, node(k)));
+    // each node takes half of the sound of the source with each of its waves; it sends back twice their mean, less the wave itself
+    junction(k) = si.bus(5), (/(2) <: si.bus(5)) :> fi.scatN(5, par(j, 5, 2 / 5.0), _) : par(j, 5, wall(k)) <: si.bus(5), (si.bus(5) :> *(2 / 5.0));
+    bySurface = route(36, 36, par(k, 6, (par(j, 5, (5 * neighbour(k, j) + k - (k > neighbour(k, j)) + 1, 6 * k + j + 1)), (31 + k, 6 * k + 6))));
+    apart = route(36, 36, par(k, 6, (par(j, 5, (6 * k + j + 1, 5 * k + j + 1)), (6 * k + 6, 31 + k))));
+  };
+  // directions from the listener, who looks to the front: 0 ahead, 1 to the left, 2 up
+  directionOf(P, i) = ba.take(i + 1, (listener(1) - P(1), listener(0) - P(0), P(2) - listener(2))) / between(P, listener);
+};
+
+//----------------------`(sd.)turns`----------------------------------------------------
+// Runs a block several times in each sample, and adds the results: as `sum(n, count, block(n))`, but `count` is a signal, and the time that is
+// spent follows it. It serves for a number of partials, of filters, of voices or of lines that changes while the sound goes on.
+//
+// `block(n)` takes its states, then the inputs of `turns`; it gives its new states, then its outputs. At each turn, `n` is the number of the turn, from 0,
+// and the states are those that the same turn left in the sample before: 0 if it did not run then.
+//
+// Two things to know when writing a block: a `'` or a `~` in it goes from a turn to the next, and not from a sample to the next, so that all that must last is a
+// state; and a signal with a memory of its own, as a smoothed control or an oscillator, must come by an input, not by its name.
+//
+// faust-rs only.
+//
+// #### Usage
+//
+// ```
+// turns(most, states, count, block) : _
+// ```
+//
+// Where:
+//
+// * `most`: highest number of turns, known at compile time
+// * `states`: number of states of the block, known at compile time
+// * `count`: number of turns, from 0 to `most`
+// * `block`: a function of the number of the turn; here it has no input beside its states, and one output
+//
+// #### Example
+//
+// ```
+// import("stdfaust.lib");
+// sd = library("sdnreverb.lib");
+//
+// // a sawtooth made of all the partials under 0.45 SR: 180 at 110 Hz, 19 at 1000 Hz
+// freq = hslider("freq[unit:Hz]", 110, 40, 2000, 0.1) : si.smoo;
+// partial(n) = \(phase, f).(ma.frac(phase + (n + 1) * f / ma.SR) <: _, sin(2 * ma.PI * _) / (n + 1));
+// process = freq : sd.turns(512, 1, 0.45 * ma.SR / freq, partial) : *(0.2);
+// ```
+//
+// #### Test
+//
+// ```
+// sd = library("sdnreverb.lib");
+// ma = library("maths.lib");
+// turns_test = sd.turns(32, 1, 20, \(n).(\(phase).(ma.frac(phase + 110 * (n + 1) / ma.SR) <: _, sin(2 * ma.PI * _) / (n + 1))));
+// ```
+//--------------------------------------------------------------------------------------
+declare turns author "Grame";
+declare turns license "GPL-3.0-only";
+turns(most, states, count, block) = si.bus(ins) : (N, time, N', si.bus(ins)) : ondemand(\(time, before).(turn(time, before))) : par(o, outs, *(N > 0)) with {
+  ins = inputs(block(0)) - states; outs = outputs(block(0)) - states;
+  N = int(aa.clip(0, most, count));
+  time = (+(1) : &((1 << 24) - 1)) ~ _;
+  turn(time, before) = looped(states > 0) : par(o, outs, total) with {
+    n = (\(y).(ba.if(time != time', 0, y + 1))) ~ _;
+    looped(1) = block(n) ~ par(s, states, held) : par(s, states, !), si.bus(outs);
+    looped(0) = block(n);
+    held(y) = rwtable(most, 0.0, int(n'), y, int(n)) * (n < before);
+    total(x) = (\(y).(ba.if(n == 0, 0, y) + x)) ~ _;
+  };
+};
+
+//----------------------`(sd.)ambisonicSpread`------------------------------------------
+// Four sounds around a direction, in Ambisonics: a source that is wide, as a wall, a choir or a river, and not a point. The four sounds are versions of the
+// same thing that have little in common: other voices, other delays. Each has half of the gain of a point: four different sounds of a level keep this level.
+//
+// The convention is that of `ambisonicGains` of roomreverb.lib: AmbiX, ACN order, SN3D norm. At 29.67 degrees, six such sources ahead, behind, on the sides, above
+// and below are together a spherical design of the degree 5: this is how `reverb` places its nodes.
+//
+// #### Usage
+//
+// ```
+// si.bus(4) : ambisonicSpread(N, ahead, leftward, upward, angle) : si.bus((N+1)^2)
+// ```
+//
+// Where:
+//
+// * `N`: order, known at compile time
+// * `ahead`, `leftward`, `upward`: direction of the middle, a vector of any length but 0
+// * `angle`: from the middle to each of the four sounds (degrees), under 90
+//
+// #### Example
+//
+// ```
+// import("stdfaust.lib");
+// sd = library("sdnreverb.lib");
+//
+// // four voices, a little out of tune with each other, turn around the listener in 20 s
+// voice(p) = os.sawtooth(220 * (1 + 0.003 * (p - 1.5))) * 0.1;
+// turn = 2 * ma.PI * os.phasor(1, 0.05);
+// process = par(p, 4, voice(p)) : sd.ambisonicSpread(3, cos(turn), sin(turn), 0.3, 30);
+// ```
+//
+// #### Test
+//
+// ```
+// sd = library("sdnreverb.lib");
+// os = library("oscillators.lib");
+// ambisonicSpread_test = par(p, 4, os.osc(200 + 50 * p)) : sd.ambisonicSpread(2, 0.6, 0.64, 0.48, 30);
+// ```
+//--------------------------------------------------------------------------------------
+declare ambisonicSpread author "Grame";
+declare ambisonicSpread license "GPL-3.0-only";
+ambisonicSpread(N, ahead, leftward, upward, angle) = par(p, 4, sent(p)) :> si.bus(C) with {
+  C = (N + 1) * (N + 1);
+  sent(p) = _ <: par(c, C, *(0.5 * (gains(p) : ba.selector(c, C))));
+  gains(p) = rr.ambisonicGains(N, u(p, 0), u(p, 1), u(p, 2));
+  u = _beside(d, tan(angle * ma.PI / 180) * sqrt(0.5));
+  toward(i) = ba.take(i + 1, (ahead, leftward, upward));
+  d(i) = _whole(toward(i) / max(1e-9, rr._root(sum(a, 3, _sq(toward(a))))));
 };

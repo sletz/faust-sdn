@@ -67,8 +67,8 @@
   <text x="974.0" y="34.0" class="rate" text-anchor="end">dsp/*.lib</text>
   <rect x="34" y="46" width="280" height="78" rx="7" class="box key"/>
   <text x="174.0" y="73.0" class="t" text-anchor="middle">sdnreverb.lib</text>
-  <text x="174.0" y="91.0" class="d" text-anchor="middle">the network, its design</text>
-  <text x="174.0" y="108.0" class="f" text-anchor="middle">sd.reverb</text>
+  <text x="174.0" y="91.0" class="d" text-anchor="middle">the network, its design; four blocks</text>
+  <text x="174.0" y="108.0" class="f" text-anchor="middle">sd.reverb  sd.shoebox  sd.turns ...</text>
   <rect x="360" y="46" width="280" height="78" rx="7" class="box"/>
   <text x="500.0" y="73.0" class="t" text-anchor="middle">roomreverb.lib</text>
   <text x="500.0" y="91.0" class="d" text-anchor="middle">the room, its images, its microphones,</text>

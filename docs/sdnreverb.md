@@ -16,7 +16,7 @@ The room, its images, its microphones and its decay times come from
 SDNReverb is the same reverb with another late field. A copy of it, with a few more values of the
 room, is beside this library.
 
-This library needs faust-rs: the design of the network is computed while the sound runs, by blocks that
+`reverb` needs faust-rs: the design of the network is computed while the sound runs, by blocks that
 `ondemand` runs only when a parameter has changed, and its lines, whose number depends on the
 room, are computed one after the other by a block that `ondemand` runs as many times as there are lines, for each sample.
 
@@ -55,6 +55,12 @@ computed, which a Faust program cannot do with `par`, whose size is known at com
 #### Directions of the late sound, in Ambisonics
 
 ![Six nodes around the listener, with four directions around each](images/sdnreverb-sphere.svg)
+
+#### The blocks
+
+![A filter for the losses of a loop, a small network, a loop of a variable number of turns, a wide source in Ambisonics](images/sdnreverb-blocks.svg)
+
+Four parts work alone, in other programs: `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`. All but `turns` also compile with the C++ `faust`.
 
 #### Files
 
@@ -158,4 +164,212 @@ process = chapel.dryAndWet : *(dry), *(dry), *(wet), *(wet) :> _, _ with {
 sd = library("sdnreverb.lib");
 no = library("noises.lib");
 reverb_test = no.noise, no.noise : sd.reverb[roomWidth = 8; roomLength = 11; roomHeight = 4; sourceX = 4; sourceY = 2; listenerX = 4; listenerY = 7; maxRate = 48000;].dryAndWet;
+```
+
+## Blocks
+
+Parts of a reverb, and of other things: each one works without the reverb above.
+
+---
+
+### `(sd.)decayFilter`
+
+The filter of a loop: a sound that goes round by a delay line and by this filter dies away in the time that is asked in each of 12
+bands. It serves for a comb, a string, a feedback delay network, or any loop.
+
+It has 12 sections of the second order, two shelves and ten bells, whose gains are found by least squares. Its gain stays
+under 0 dB at every frequency, whatever the times: the loop cannot grow.
+
+The error of the gain is of a few hundredths of the largest loss: 0.04 dB for losses of 0.7 to 3.5 dB. A band that lasts ten times longer than another may
+so be 15 % off.
+
+#### Usage
+
+```
+_ : decayFilter(freq, time, delay) : _
+```
+
+Where:
+
+* `freq`: a function that gives the frequency (Hz) of the band `b`, from 0 to 11, in ascending order; the filter keeps them a third of an octave apart at least
+* `time`: a function that gives the time (s) in which the band `b` falls by 60 dB
+* `delay`: length of the loop (samples)
+
+Constant parameters are free: the filter is designed once. With sliders, it is designed in each block, which takes three times the time of the filter itself with blocks
+of 64 samples. With a signal that moves in each sample, as a smoothed slider, it is designed in each sample: 200 times the time. Do not smooth the parameters.
+
+Use double precision. A filter takes a second to compile with faust-rs, 20 with faust.
+
+#### Example
+
+```
+import("stdfaust.lib");
+sd = library("sdnreverb.lib");
+rr = library("roomreverb.lib");
+
+// four delay lines that feed each other: the bass lasts 4 s, the treble 1 s
+freq(b) = 63 * 1.6 ^ b;
+time(b) = 4 - 3 * b / 11.0;
+length(i) = ba.take(i + 1, (1427, 1753, 2099, 2503));
+line(i) = de.delay(4096, length(i) - 1) : sd.decayFilter(freq, time, length(i));
+process = _ <: (si.bus(8) :> si.bus(4)) ~ (par(i, 4, line(i)) : rr.householder(4)) :> *(0.25);
+```
+
+#### Test
+
+```
+sd = library("sdnreverb.lib");
+de = library("delays.lib");
+no = library("noises.lib");
+decayFilter_test = no.noise * 0.1 : + ~ (de.delay(2048, 999) : sd.decayFilter(\(b).(63 * 1.6 ^ b), \(b).(3 - b / 5), 1000));
+```
+
+---
+
+### `(sd.)shoebox`
+
+A small scattering delay network, written plainly: the six surfaces of a rectangular room, a node on each, 30 delay lines between
+them. The direct sound and the first reflections come at their time and with their level, as the images of the source would give them;
+the following ones are an approximation, denser and denser. `reverb`, above, does more, for ten times the time.
+
+This environment has one field per parameter, with its usual value; replace those of your room between brackets. The surfaces are, from 0 to 5: left,
+right, front, back, floor, ceiling.
+
+| Field | Value |
+| --- | --- |
+| `roomWidth`, `roomLength`, `roomHeight` | m |
+| `sourceX`, `sourceY`, `sourceZ` | m, from the left, from the front, from the floor |
+| `listenerX`, `listenerY`, `listenerZ` | m |
+| `wall(k)` | what the surface `k` does to a wave that it sends back: a gain, a filter. It must not amplify; `_` loses nothing. It is computed 5 times for each surface |
+| `soundSpeed` | m/s |
+| `maxSize`, `maxRate` | largest dimension (m) and highest sample rate (Hz) to reserve memory for; known at compile time |
+
+Its blocks and its values:
+
+| Field | Value |
+| --- | --- |
+| `direct` | from the sound of the source, the direct sound: one input, one output |
+| `nodes` | from the sound of the source, what the listener hears from each surface: one input, six outputs |
+| `node(k, i)`, `source(i)`, `listener(i)` | their places (m), by the axis `i`: 0 across the room, 1 along it, 2 up |
+| `directionOf(P, i)` | direction of the place `P` from the listener, who looks to the front: `i` is 0 ahead, 1 to the left, 2 up |
+
+The levels are those of a source that is heard with a gain of 1 at 1 m. The method is patented in the United States: see the start of this page.
+
+#### Usage
+
+```
+_ : shoebox.nodes : _,_,_,_,_,_
+```
+
+#### Example
+
+```
+import("stdfaust.lib");
+sd = library("sdnreverb.lib");
+
+// a room of 6 by 8 m in stereo: each surface is heard from its side
+box = sd.shoebox[
+  roomWidth = 6; roomLength = 8; roomHeight = 3; sourceX = 2; sourceY = 2; listenerX = 3.5; listenerY = 6;
+  wall(k) = fi.lowpass(1, 7000) : *(0.93);
+];
+from(P) = _ <: *(sqrt(0.5 + left)), *(sqrt(0.5 - left)) with { left = 0.5 * box.directionOf(P, 1); };
+process = _ <: (box.direct : from(box.source)), (box.nodes : par(k, 6, from(box.node(k)))) :> _, _;
+```
+
+#### Test
+
+```
+sd = library("sdnreverb.lib");
+no = library("noises.lib");
+shoebox_test = no.noise : sd.shoebox[roomWidth = 5; roomLength = 7; roomHeight = 3; sourceX = 2; listenerX = 3; listenerY = 5;].nodes;
+```
+
+---
+
+### `(sd.)turns`
+
+Runs a block several times in each sample, and adds the results: as `sum(n, count, block(n))`, but `count` is a signal, and the time that is
+spent follows it. It serves for a number of partials, of filters, of voices or of lines that changes while the sound goes on.
+
+`block(n)` takes its states, then the inputs of `turns`; it gives its new states, then its outputs. At each turn, `n` is the number of the turn, from 0,
+and the states are those that the same turn left in the sample before: 0 if it did not run then.
+
+Two things to know when writing a block: a `'` or a `~` in it goes from a turn to the next, and not from a sample to the next, so that all that must last is a
+state; and a signal with a memory of its own, as a smoothed control or an oscillator, must come by an input, not by its name.
+
+faust-rs only.
+
+#### Usage
+
+```
+turns(most, states, count, block) : _
+```
+
+Where:
+
+* `most`: highest number of turns, known at compile time
+* `states`: number of states of the block, known at compile time
+* `count`: number of turns, from 0 to `most`
+* `block`: a function of the number of the turn; here it has no input beside its states, and one output
+
+#### Example
+
+```
+import("stdfaust.lib");
+sd = library("sdnreverb.lib");
+
+// a sawtooth made of all the partials under 0.45 SR: 180 at 110 Hz, 19 at 1000 Hz
+freq = hslider("freq[unit:Hz]", 110, 40, 2000, 0.1) : si.smoo;
+partial(n) = \(phase, f).(ma.frac(phase + (n + 1) * f / ma.SR) <: _, sin(2 * ma.PI * _) / (n + 1));
+process = freq : sd.turns(512, 1, 0.45 * ma.SR / freq, partial) : *(0.2);
+```
+
+#### Test
+
+```
+sd = library("sdnreverb.lib");
+ma = library("maths.lib");
+turns_test = sd.turns(32, 1, 20, \(n).(\(phase).(ma.frac(phase + 110 * (n + 1) / ma.SR) <: _, sin(2 * ma.PI * _) / (n + 1))));
+```
+
+---
+
+### `(sd.)ambisonicSpread`
+
+Four sounds around a direction, in Ambisonics: a source that is wide, as a wall, a choir or a river, and not a point. The four sounds are versions of the
+same thing that have little in common: other voices, other delays. Each has half of the gain of a point: four different sounds of a level keep this level.
+
+The convention is that of `ambisonicGains` of roomreverb.lib: AmbiX, ACN order, SN3D norm. At 29.67 degrees, six such sources ahead, behind, on the sides, above
+and below are together a spherical design of the degree 5: this is how `reverb` places its nodes.
+
+#### Usage
+
+```
+si.bus(4) : ambisonicSpread(N, ahead, leftward, upward, angle) : si.bus((N+1)^2)
+```
+
+Where:
+
+* `N`: order, known at compile time
+* `ahead`, `leftward`, `upward`: direction of the middle, a vector of any length but 0
+* `angle`: from the middle to each of the four sounds (degrees), under 90
+
+#### Example
+
+```
+import("stdfaust.lib");
+sd = library("sdnreverb.lib");
+
+// four voices, a little out of tune with each other, turn around the listener in 20 s
+voice(p) = os.sawtooth(220 * (1 + 0.003 * (p - 1.5))) * 0.1;
+turn = 2 * ma.PI * os.phasor(1, 0.05);
+process = par(p, 4, voice(p)) : sd.ambisonicSpread(3, cos(turn), sin(turn), 0.3, 30);
+```
+
+#### Test
+
+```
+sd = library("sdnreverb.lib");
+os = library("oscillators.lib");
+ambisonicSpread_test = par(p, 4, os.osc(200 + 50 * p)) : sd.ambisonicSpread(2, 0.6, 0.64, 0.48, 30);
 ```

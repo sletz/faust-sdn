@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">The four blocks</title>
+  <desc id="desc">decayFilter gives a loop the decay time asked in each band; shoebox is a small network of six nodes; turns runs a block as many times as a signal says; ambisonicSpread sends four sounds around a direction.</desc>
+  <style>
+    text { font-size: 13px }
+    .bt { font-size: 16px; font-weight: bold }
+    .t { font-size: 14.5px; font-weight: bold }
+    .rate { font-style: italic }
+    .l { font-size: 12px }
+    .k, .f { font-family: Menlo, Consolas, monospace; font-size: 11.5px }
+    .k { font-weight: bold }
+    .kt, .gt { font-weight: bold }
+    .box { stroke-width: 1.2 }
+    .halo, .haloroom { stroke-width: 4; paint-order: stroke }
+    .key { stroke-width: 2.2 }
+    .s, .g, .wall { fill: none; stroke-width: 1.8 }
+    .wall { stroke-width: 2; stroke-linejoin: round }
+    .c { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4 }
+    .link { fill: none; stroke-width: 1.1; opacity: .6 }
+    .g1 { fill: none; stroke-width: 1.8 }
+    .thin { fill: none; stroke-width: 1 }
+    .dash { stroke-dasharray: 5 4 }
+    .ring { stroke-width: 2 }
+    .page { fill: #ffffff; stroke: #d0d7de }
+    text { fill: #2d2418 }
+    .quiet, .rate, .l, .f { fill: #6a5a45 }
+    .k, .kt { fill: #9c5d0b } .gt { fill: #1f7567 }
+    .b1 { fill: #fbefd9 } .b2 { fill: #e1f1ed } .b3 { fill: #eaeff6 } .b4 { fill: #f2ecf6 }
+    .box { fill: #ffffff; stroke: #8a7d6a }
+    .key { stroke: #2d2418 }
+    .s, .wall { stroke: #2d2418 }
+    .c, .link, .g1 { stroke: #9c5d0b }
+    .g { stroke: #1f7567 }
+    .thin { stroke: #8a7d6a }
+    .is { fill: #2d2418 } .ic { fill: #9c5d0b } .ig { fill: #1f7567 }
+    .ring { stroke: #9c5d0b; fill: #fdf6e8 }
+    .room { fill: #fdf6e8 } .wash { fill: #f1dfb9 }
+    .on { fill: #ffffff; font-weight: bold } .halo { stroke: #ffffff } .haloroom { stroke: #fdf6e8 }
+    @media (prefers-color-scheme: dark) {
+    .page { fill: #0d1117; stroke: #30363d }
+    text { fill: #ece4d6 }
+    .quiet, .rate, .l, .f { fill: #b0a48f }
+    .k, .kt { fill: #e5a64a } .gt { fill: #5fc7b3 }
+    .b1 { fill: #2f2413 } .b2 { fill: #12302b } .b3 { fill: #1a2433 } .b4 { fill: #271f2f }
+    .box { fill: #1a1813; stroke: #7d7360 }
+    .key { stroke: #ece4d6 }
+    .s, .wall { stroke: #ece4d6 }
+    .c, .link, .g1 { stroke: #e5a64a }
+    .g { stroke: #5fc7b3 }
+    .thin { stroke: #7d7360 }
+    .is { fill: #ece4d6 } .ic { fill: #e5a64a } .ig { fill: #5fc7b3 }
+    .ring { stroke: #e5a64a; fill: #1b1710 }
+    .room { fill: #1b1710 } .wash { fill: #57401a }
+    .on { fill: #0d1117; font-weight: bold } .halo { stroke: #0d1117 } .haloroom { stroke: #1b1710 }
+    }
+  </style>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="is"/></marker>
+    <marker id="c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ic"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ig"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="999" height="759" rx="12" class="page"/>
+  <rect x="10" y="10" width="485" height="365" rx="10" class="b1"/>
+  <rect x="505" y="10" width="485" height="365" rx="10" class="b2"/>
+  <rect x="10" y="385" width="485" height="365" rx="10" class="b3"/>
+  <rect x="505" y="385" width="485" height="365" rx="10" class="b4"/>
+  <text x="34.0" y="38.0" class="bt" text-anchor="start">decayFilter</text>
+  <text x="471.0" y="38.0" class="rate" text-anchor="end">the losses of a loop</text>
+  <text x="529.0" y="38.0" class="bt" text-anchor="start">shoebox</text>
+  <text x="966.0" y="38.0" class="rate" text-anchor="end">six nodes, thirty lines</text>
+  <text x="34.0" y="413.0" class="bt" text-anchor="start">turns</text>
+  <text x="471.0" y="413.0" class="rate" text-anchor="end">as many turns as a signal says</text>
+  <text x="529.0" y="413.0" class="bt" text-anchor="start">ambisonicSpread</text>
+  <text x="966.0" y="413.0" class="rate" text-anchor="end">a wide source</text>
+  <path d="M62.0 330.0 L462.0 330.0" class="thin"/>
+  <text x="52.0" y="334.0" class="l" text-anchor="end">0 s</text>
+  <path d="M62.0 283.0 L462.0 283.0" class="thin"/>
+  <text x="52.0" y="287.0" class="l" text-anchor="end">1 s</text>
+  <path d="M62.0 236.0 L462.0 236.0" class="thin"/>
+  <text x="52.0" y="240.0" class="l" text-anchor="end">2 s</text>
+  <path d="M62.0 189.0 L462.0 189.0" class="thin"/>
+  <text x="52.0" y="193.0" class="l" text-anchor="end">3 s</text>
+  <path d="M62.0 142.0 L462.0 142.0" class="thin"/>
+  <text x="52.0" y="146.0" class="l" text-anchor="end">4 s</text>
+  <text x="78.6" y="350.0" class="l" text-anchor="middle">63</text>
+  <text x="177.8" y="350.0" class="l" text-anchor="middle">250</text>
+  <text x="277.5" y="350.0" class="l" text-anchor="middle">1000</text>
+  <text x="377.2" y="350.0" class="l" text-anchor="middle">4000</text>
+  <text x="443.1" y="350.0" class="l" text-anchor="middle">10000 Hz</text>
+  <path d="M68.9 160.3 L73.2 165.5 L77.6 170.7 L81.9 175.6 L86.3 179.8 L90.6 182.7 L95.0 183.8 L99.3 182.6 L103.7 179.4 L108.0 176.6 L112.4 178.4 L116.7 185.8 L121.1 194.6 L125.4 200.6 L129.8 202.4 L134.1 200.0 L138.5 194.1 L142.9 188.4 L147.2 188.3 L151.6 194.8 L155.9 202.6 L160.3 207.6 L164.6 208.7 L169.0 206.5 L173.3 203.0 L177.7 202.0 L182.0 205.8 L186.4 212.1 L190.7 217.3 L195.1 220.1 L199.4 220.3 L203.8 218.7 L208.1 216.7 L212.5 216.7 L216.8 219.6 L221.2 223.5 L225.6 226.5 L229.9 227.8 L234.3 227.6 L238.6 226.5 L243.0 226.0 L247.3 227.3 L251.7 230.1 L256.0 232.9 L260.4 234.8 L264.7 235.6 L269.1 235.6 L273.4 235.4 L277.8 235.8 L282.1 237.3 L286.5 239.3 L290.8 241.2 L295.2 242.7 L299.5 243.6 L303.9 244.3 L308.3 244.8 L312.6 245.6 L317.0 246.8 L321.3 248.1 L325.7 249.5 L330.0 250.9 L334.4 252.3 L338.7 253.6 L343.1 254.8 L347.4 255.9 L351.8 256.9 L356.1 258.3 L360.5 260.1 L364.8 262.5 L369.2 265.2 L373.5 267.7 L377.9 269.4 L382.2 270.1 L386.6 270.6 L391.0 271.5 L395.3 273.5 L399.7 276.2 L404.0 279.4 L408.4 282.4 L412.7 284.6 L417.1 286.2 L421.4 287.9 L425.8 289.7 L430.1 291.7 L434.5 293.6 L438.8 295.3 L443.2 296.8 L447.5 298.0 L451.9 299.0 L456.2 299.7" class="g1"/>
+  <circle cx="78.6" cy="170.2" r="4.2" class="ig"/>
+  <circle cx="111.9" cy="179.6" r="4.2" class="ig"/>
+  <circle cx="145.7" cy="189.0" r="4.2" class="ig"/>
+  <circle cx="177.8" cy="203.1" r="4.2" class="ig"/>
+  <circle cx="211.6" cy="217.2" r="4.2" class="ig"/>
+  <circle cx="244.3" cy="226.6" r="4.2" class="ig"/>
+  <circle cx="277.5" cy="236.0" r="4.2" class="ig"/>
+  <circle cx="311.3" cy="245.4" r="4.2" class="ig"/>
+  <circle cx="343.4" cy="254.8" r="4.2" class="ig"/>
+  <circle cx="377.2" cy="268.9" r="4.2" class="ig"/>
+  <circle cx="409.9" cy="283.0" r="4.2" class="ig"/>
+  <circle cx="443.1" cy="297.1" r="4.2" class="ig"/>
+  <circle cx="250.0" cy="84.0" r="4.2" class="ig"/>
+  <text x="262.0" y="88.0" class="d" text-anchor="start">time asked in each band</text>
+  <path d="M238.0 106.0 L256.0 106.0" class="g1"/>
+  <text x="262.0" y="110.0" class="d" text-anchor="start">time that the loop has</text>
+  <text x="262.0" y="128.0" class="l" text-anchor="start">(a loop of 2000 samples)</text>
+  <rect x="545.0" y="70.0" width="200.0" height="275.0" class="room"/>
+  <path d="M745.0 208.9 L545.0 165.0" class="link"/>
+  <path d="M623.8 70.0 L545.0 165.0" class="link"/>
+  <path d="M623.8 70.0 L745.0 208.9" class="link"/>
+  <path d="M656.4 345.0 L545.0 165.0" class="link"/>
+  <path d="M656.4 345.0 L745.0 208.9" class="link"/>
+  <path d="M656.4 345.0 L623.8 70.0" class="link"/>
+  <path d="M640.0 182.3 L545.0 165.0" class="link"/>
+  <path d="M640.0 182.3 L745.0 208.9" class="link"/>
+  <path d="M640.0 182.3 L623.8 70.0" class="link"/>
+  <path d="M640.0 182.3 L656.4 345.0" class="link"/>
+  <path d="M647.1 197.1 L545.0 165.0" class="link"/>
+  <path d="M647.1 197.1 L745.0 208.9" class="link"/>
+  <path d="M647.1 197.1 L623.8 70.0" class="link"/>
+  <path d="M647.1 197.1 L656.4 345.0" class="link"/>
+  <path d="M647.1 197.1 L640.0 182.3" class="link"/>
+  <path d="M545.0 70.0 L745.0 70.0 L745.0 345.0 L545.0 345.0 Z" class="wall"/>
+  <circle cx="545.0" cy="165.0" r="5" class="ic"/>
+  <circle cx="745.0" cy="208.9" r="5" class="ic"/>
+  <circle cx="623.8" cy="70.0" r="5" class="ic"/>
+  <circle cx="656.4" cy="345.0" r="5" class="ic"/>
+  <circle cx="640.0" cy="182.3" r="8" class="ring"/>
+  <circle cx="647.1" cy="197.1" r="4.5" class="ring"/>
+  <circle cx="610.0" cy="120.0" r="11" class="ig"/>
+  <text x="610.0" y="124.7" class="on" text-anchor="middle">S</text>
+  <circle cx="675.0" cy="255.0" r="11" class="is"/>
+  <text x="675.0" y="259.7" class="on" text-anchor="middle">L</text>
+  <text x="772.0" y="92.0" class="k" text-anchor="start">direct</text>
+  <text x="772.0" y="109.0" class="d" text-anchor="start">from S to L</text>
+  <text x="772.0" y="136.0" class="k" text-anchor="start">nodes</text>
+  <text x="772.0" y="153.0" class="d" text-anchor="start">six sounds, one from each surface</text>
+  <text x="772.0" y="180.0" class="k" text-anchor="start">wall(k)</text>
+  <text x="772.0" y="197.0" class="d" text-anchor="start">what a surface does to a wave:</text>
+  <text x="772.0" y="215.0" class="d" text-anchor="start">a gain, a filter, yours</text>
+  <text x="772.0" y="242.0" class="k" text-anchor="start">directionOf</text>
+  <text x="772.0" y="259.0" class="d" text-anchor="start">to send each one to its side</text>
+  <circle cx="777.0" cy="290.0" r="5" class="ic"/>
+  <text x="792.0" y="294.0" class="l" text-anchor="start">a wall</text>
+  <circle cx="777.0" cy="312.0" r="8" class="ring"/>
+  <text x="792.0" y="316.0" class="l" text-anchor="start">the ceiling</text>
+  <circle cx="777.0" cy="334.0" r="4.5" class="ring"/>
+  <text x="792.0" y="338.0" class="l" text-anchor="start">the floor</text>
+  <rect x="34" y="430" width="214" height="92" rx="7" class="box key"/>
+  <text x="141.0" y="447.0" class="t" text-anchor="middle">block(n)</text>
+  <text x="141.0" y="465.0" class="d" text-anchor="middle">the state of the turn n</text>
+  <text x="141.0" y="482.0" class="d" text-anchor="middle">and the inputs come in;</text>
+  <text x="141.0" y="499.0" class="d" text-anchor="middle">its new state goes out</text>
+  <text x="141.0" y="516.0" class="k" text-anchor="middle">n = 0 .. count - 1</text>
+  <rect x="284" y="430" width="187" height="92" rx="7" class="box"/>
+  <text x="377.5" y="464.0" class="t" text-anchor="middle">Tables</text>
+  <text x="377.5" y="482.0" class="d" text-anchor="middle">a state for each turn,</text>
+  <text x="377.5" y="499.0" class="d" text-anchor="middle">from a sample to the next</text>
+  <path d="M248.0 458.0 L284.0 458.0" class="s" marker-end="url(#s)"/>
+  <path d="M284.0 494.0 L248.0 494.0" class="s" marker-end="url(#s)"/>
+  <text x="34.0" y="562.0" class="t" text-anchor="start">The partials of a sawtooth, up to 0.45 SR</text>
+  <text x="96.0" y="596.0" class="d" text-anchor="end">110 Hz</text>
+  <rect x="108" y="580" width="288.0" height="22" rx="4" class="ic"/>
+  <text x="406.0" y="596.0" class="t" text-anchor="start">180 turns</text>
+  <text x="96.0" y="630.0" class="d" text-anchor="end">220 Hz</text>
+  <rect x="108" y="614" width="144.0" height="22" rx="4" class="ic"/>
+  <text x="262.0" y="630.0" class="t" text-anchor="start">90 turns</text>
+  <text x="96.0" y="664.0" class="d" text-anchor="end">440 Hz</text>
+  <rect x="108" y="648" width="72.0" height="22" rx="4" class="ic"/>
+  <text x="190.0" y="664.0" class="t" text-anchor="start">45 turns</text>
+  <text x="96.0" y="698.0" class="d" text-anchor="end">1000 Hz</text>
+  <rect x="108" y="682" width="30.4" height="22" rx="4" class="ic"/>
+  <text x="148.4" y="698.0" class="t" text-anchor="start">19 turns</text>
+  <text x="34.0" y="734.0" class="d" text-anchor="start">The time that is spent follows the number of turns.</text>
+  <path d="M758.1 513.1 L755.9 502.5 L754.0 492.5 L752.6 483.0 L751.5 474.2 L750.9 466.1 L750.7 458.8 L751.0 452.2 L751.6 446.6 L752.7 441.9 L754.2 438.1 L756.1 435.4 L758.4 433.6 L761.0 432.8 L764.0 433.1 L767.4 434.4 L771.0 436.7 L774.9 440.0 L779.0 444.3 L783.4 449.5 L787.9 455.7 L792.6 462.6 L797.4 470.4 L802.2 478.9 L807.1 488.1 L812.0 497.8 L816.9 508.2 L821.6 518.9 L826.3 530.1 L830.8 541.5 L835.2 553.1 L839.3 564.8 L843.1 576.6 L846.7 588.3 L850.0 599.8 L853.0 611.1 L855.6 622.0 L857.8 632.5 L859.7 642.6 L861.1 652.0 L862.2 660.9 L862.8 669.0 L863.0 676.3 L862.8 682.8 L862.1 688.5 L861.0 693.2 L859.5 696.9 L857.6 699.7 L855.3 701.5 L852.7 702.2 L849.7 701.9 L846.4 700.6 L842.7 698.3 L838.8 695.0 L834.7 690.7 L830.4 685.5 L825.8 679.4 L821.1 672.5 L816.4 664.7 L811.5 656.2 L806.6 647.0 L801.7 637.2 L796.9 626.9 L792.1 616.1 L787.4 605.0 L782.9 593.6 L778.6 582.0 L774.5 570.2 L770.6 558.5 L767.0 546.8 L763.7 535.3 L760.7 524.0 Z" class="thin dash"/>
+  <path d="M580.0 648.0 L752.7 441.9" class="link"/>
+  <path d="M580.0 648.0 L821.6 518.9" class="link"/>
+  <path d="M580.0 648.0 L861.0 693.2" class="link"/>
+  <path d="M580.0 648.0 L792.1 616.1" class="link"/>
+  <path d="M580.0 648.0 L842.0 555.1" class="c"/>
+  <circle cx="752.7" cy="441.9" r="6" class="ic"/>
+  <text x="765.7" y="446.9" class="t" text-anchor="start">sound 1</text>
+  <circle cx="821.6" cy="518.9" r="6" class="ic"/>
+  <text x="834.6" y="523.9" class="t" text-anchor="start">sound 2</text>
+  <circle cx="861.0" cy="693.2" r="6" class="ic"/>
+  <text x="874.0" y="698.2" class="t" text-anchor="start">sound 3</text>
+  <circle cx="792.1" cy="616.1" r="6" class="ic"/>
+  <text x="805.1" y="621.1" class="t" text-anchor="start">sound 4</text>
+  <circle cx="842.0" cy="555.1" r="5" class="ig"/>
+  <text x="853.0" y="560.1" class="gt" text-anchor="start">the direction</text>
+  <circle cx="580.0" cy="648.0" r="11" class="is"/>
+  <text x="580.0" y="652.7" class="on" text-anchor="middle">L</text>
+  <text x="529.0" y="712.0" class="d" text-anchor="start">Four versions that have little in common, at the same</text>
+  <text x="529.0" y="730.0" class="d" text-anchor="start">angle from the direction, make a wide source.</text>
+</svg>

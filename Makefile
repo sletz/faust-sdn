@@ -20,7 +20,7 @@ PAGES = $(PROGRAMS)
 LIBS = dsp/sdnreverb.lib dsp/roomreverb.lib dsp/roomtables.lib
 CPP = $(FAUSTRS) -lang cpp -double -i --timeout 0 -A "$(FAUST_ARCH_DIR)" -I "$(FAUST_INC_DIR)" -I dsp -a plugin/faust-class.cpp
 
-.PHONY: help check check-lib lib-doc check-robust diagrams cpp web web-serve web-test ambisonics iplug2 plugin plugin-test
+.PHONY: help check check-lib lib-doc check-robust diagrams cpp web web-serve web-test ambisonics blocks iplug2 plugin plugin-test
 .DELETE_ON_ERROR:
 
 help:
@@ -40,6 +40,7 @@ help:
 	  '  make plugin-test   Load the CLAP as a host does: the samples of the Faust programs, the formats, the state (macOS)' \
 	  '  make parity        The reverb and what surrounds it, in the three formats, against SDNReverb' \
 	  '  make ambisonics    The Ambisonic format against the theory and against the stereo format (needs numpy)' \
+	  '  make blocks        decayFilter, shoebox, turns and ambisonicSpread against the theory (needs numpy)' \
 	  '  make web-parity    The programs of the page against the C++ of the plugin' \
 	  '  make extremes-both SDNReverb and the port at the same extreme settings' \
 	  '  make diagrams      Rewrite the diagrams of docs/images' '' \
@@ -69,6 +70,16 @@ diagrams:
 
 ambisonics:
 	FAUSTPROBE="$(FAUSTPROBE)" $(PYTHON) tests/ambisonics.py
+
+# The four blocks of the library that work alone, then the highest gain of the decay filter at random settings
+blocks: build/parity/decay_filter
+	FAUSTPROBE="$(FAUSTPROBE)" $(PYTHON) tests/blocks.py
+	printf '%s\n' '2000 44100' '2000 48000' '1000 96000' '800 192000' | xargs -P 4 -L 1 build/parity/decay_filter
+build/parity/decay_filter_dsp.h: tests/blocks.dsp $(LIBS) plugin/faust-class.cpp
+	@mkdir -p build/parity
+	$(CPP) -cn Program -pn filtered $< -o $@
+build/parity/decay_filter: tests/decay_filter.cpp build/parity/decay_filter_dsp.h
+	$(CXX) -std=c++17 -O2 -I build/parity -DHEADER='"decay_filter_dsp.h"' $< -o $@
 
 # ---- C++
 cpp: $(PROGRAMS:%=generated/%.cpp) $(PROGRAMS:%=generated/%_dsp.h) generated/Presets.h
