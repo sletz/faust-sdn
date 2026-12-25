@@ -80,6 +80,16 @@ aa = library("aanl.lib");
 mm = library("maxmsp.lib");
 rr = library("roomreverb.lib");
 
+//*************************** How this code is written ************************************
+// A block of n signals becomes a list by `_named(n, f)`, and `_nth(l, k)` is its place k: a design that depends on 300 numbers has one
+// argument, `l` or `h`, and functions with a name for its places.
+// `(count, x) : ondemand(f)` runs f `count` times in this sample and keeps its last results until the next run. With 0 or 1, it is
+// a condition: that is how the design costs nothing while no control moves. With more, it is a loop, whose turns come one after the other:
+// inside, `'` and `~` go from a turn to the next one, not from a sample to the next one.
+// `(\(y).(...)) ~ _` is a state: y is its value before, the body gives the new one. `1 - 1'` is 1 at the first sample only.
+// `_whole(x)` gives the value x a variable of its own in the generated code: what uses it many times does not compute it again.
+// Names in capitals are known when the program is compiled: sizes of tables, of lists, of loops.
+//*****************************************************************************************
 _named = rr._named; _nth = rr._nth; _sq = rr._sq; _whole = rr._whole;
 _part(l, from, n) = par(i, n, _nth(l, from + i)); // n places of a list
 _pick(n, i, f) = par(k, n, f(k)) : ba.selectn(n, int(i)); // f(i), i being known while the program runs
@@ -89,10 +99,14 @@ _pick(n, i, f) = par(k, n, f(k)) : ba.selectn(n, int(i)); // f(i), i being known
 // floor: `others` nodes after the walls. The lines are numbered by the node where they arrive; those of a node by the node they
 // come from. A wall receives `links` walls, the nearest ones along the plan, and all the others.
 //*****************************************************************************************
+// How many lines arrive at the node k, the number of the first of them, and the node where the line n arrives.
 _linesOf(W, others, links, k) = ba.if(k < W, links + others, W + others - 1);
 _firstLine(W, others, links, k) = min(k, W) * (links + others) + max(0, k - W) * (W + others - 1);
 _nodeOf(W, others, links, n) = ba.if(n < ofWalls, int(n / (links + others)), W + int((n - ofWalls) / (W + others - 1))) with { ofWalls = W * (links + others); };
-// The node where the line j of the node k comes from, and the number of the line that comes from the node i.
+// The node where the line j of the node k comes from; and the inverse, the number j that the line which comes from the node i has in the
+// node k. `skip`: the node k hears all the others, in order, itself left out. `near`: a wall hears the `half` walls before it and the
+// `half` walls after it, from a to b, in the order of their numbers; near the first or the last wall this window goes over the end, and is
+// in two pieces.
 _comesFrom(W, links, k, j) = ba.if(k >= W, skip, ba.if(j >= links, W + j - links, ba.if(links >= W - 1, skip, near))) with {
   skip = j + (j >= k);
   a = k - half; b = k + half; half = int(links) >> 1;
@@ -105,7 +119,8 @@ _comesAs(W, links, k, i) = ba.if(k >= W, skip, ba.if(i >= W, links + i - W, ba.i
   near = ba.if(a < 0, ba.if(i <= b, skip, b + i - W - a), ba.if(b >= W, ba.if(i <= b - W, i, b - W + 1 + above), above));
   above = i - a - (i > k);
 };
-// Cubic interpolation: the sample `int(d) - 1 + j` has the weight `_cubic(j, ma.frac(d))`.
+// Cubic interpolation, the polynomial of Lagrange through four samples: for a delay of d samples, the one of `int(d) - 1 + j`, j from
+// 0 to 3, has the weight `_cubic(j, ma.frac(d))`.
 _cubic(0, f) = f * (f - 1) * (2 - f) / 6;
 _cubic(1, f) = (f + 1) * (f - 1) * (f - 2) / 2;
 _cubic(2, f) = (f + 1) * f * (2 - f) / 2;
@@ -114,9 +129,11 @@ _cubic(3, f) = (f + 1) * f * (f - 1) / 6;
 // Places and vectors are functions of the axis i, from 0 to 2: how far two places are, and the vector of length 1.
 _apart(P, Q) = sqrt(sum(i, 3, _sq(P(i) - Q(i))));
 _unit(v, i) = _whole(v(i) / max(1e-9, rr._root(sum(a, 3, _sq(v(a))))));
-// The place p, from 0 to 3, beside the unit vector d: a unit vector, the axis i of `d + aside * (across +- along)`.
+// The place p, from 0 to 3, beside the unit vector d: a unit vector, the axis i of `d + aside * (across +- along)`. The four places
+// are the corners of a square around d; `aside` is half its side: the angle from d is `atan(sqrt(2) * aside)`.
 _beside(d, aside, p) = _unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i) + (1 - (p & 2)) * along(i)))) with {
   // two axes across the direction, the first one level, or along the room under the ceiling and over the floor
+  // `pole` is the vector (0, 0, 1), or (0, 1, 0) when d is nearer to the vertical: never along d, so that their product is not 0
   steep = abs(d(2)) > sqrt(0.5);
   pole(0) = 0; pole(1) = steep; pole(2) = 1 - steep;
   across = _unit(\(i).(cross(pole, d, i)));
@@ -126,21 +143,24 @@ _beside(d, aside, p) = _unit(\(i).(d(i) + aside * ((1 - 2 * (p & 1)) * across(i)
 
 //*************************** Several turns in one sample ********************************
 // In a block that `ondemand` runs several times in each sample, `~` and `'` go from a turn to the next. The loop of `reverb` and
-// that of `turns` are made of these three.
+// that of `turns` are made of these three. `time` is a counter of the samples, computed outside: it tells a new sample from a new turn.
 //*****************************************************************************************
 _counted(time, mask) = (\(y).(ba.if(time != time', 0, (y + 1) & mask))) ~ _; // the number of the turn, from 0 at each new sample
 _summed(first, x) = (\(y).(ba.if(first, 0, y) + x)) ~ _; // the sum of the turns, begun again at the turn where `first` is 1
 _kept(most, n, y) = rwtable(most, 0.0, int(n'), y, int(n)); // what y was at this turn in the sample before; y comes by a `~`, so one turn later
 
 //******************************* The losses of a delay **********************************
-// From 12 frequencies, 12 times and a delay (samples): the gains (dB) of the 12 sections and of the whole for each sample of delay, then
-// the longest delay that they serve for. The fit is made for a delay that loses 120 dB at most, and no section passes 200 dB.
+// From 12 frequencies (Hz), 12 times (s) and a delay (samples), the gains (dB) of the 12 sections and of the whole for each sample of
+// delay, then the longest delay that they serve for: 14 numbers. The gains of a line are these ones times its length, for a loss in dB is
+// in proportion to the time: one fit serves for all the lines.
+// The fit is made for a delay that loses 120 dB at most, twice the shortest of the 12 times, and no section passes 200 dB.
 //*****************************************************************************************
 _losses = _named(25, \(l).((_part(l, 0, 24), fitted(l) : rr._decayFit) : par(k, 13, /(fitted(l))))) : _named(13, \(g).(_part(g, 0, 13), 200 / max(1e-9, rr._most(12, \(k).(abs(_nth(g, k))))))) with {
   fitted(l) = _whole(min(_nth(l, 24), 2 * ma.SR * (_part(l, 12, 12) : ba.parallelMin(12))));
 };
-// A level (dB), lowered if a response whose highest gain is `top` would pass 0 dB with it. The margin is for what stands between the
-// frequencies where the response was looked at: it grows with the sum of the gains.
+// The level `whole` (dB) of a response, lowered if this response would pass 0 dB with it: `top` is the highest gain of its sections
+// together (dB), `all` the sum of the gains of each, without their signs. The margin is for what stands between the frequencies where the
+// response was looked at: `least` dB, and `part` dB for each dB of `all`, more over 60 dB, where a bell is a spike.
 _under(least, part, whole, top, all) = whole - max(0, whole + top + least + part * all + 0.03 * max(0, all - 60));
 
 //=============================== The reverb =========================================
@@ -243,35 +263,45 @@ declare reverb author "Grame, after SDNReverb by Pemace Electro";
 declare reverb license "GPL-3.0-only";
 reverb = environment {
   // Room
+  // Plan of the room (0 shoebox, 1 polygon, 2 basilica, 3 Latin cross, 4 rotunda) and its sizes, in m; the corners are in % of the width
+  // and of the length. The absorption is from 0 to 1, for a surface (0 walls, 1 ceiling, 2 floor) and a band (0 to 11).
   shape = 0; roomWidth = 20; roomLength = 30; roomHeight = 12; size = 1;
   naveWidth = 10; transeptDepth = 10; rotundaSides = 12; vaultRise = 5;
   corners = 6; corner(n, axis) = ba.take(min(2 * n + axis, 12) + 1, (0, 0, 100, 0, 100, 75, 70, 100, 30, 100, 0, 75, 50));
   temperature = 20; humidity = 50;
   absorption(surface, band) = rr.materialAbsorption(ba.take(surface + 1, (3, 7, 14)), ba.take(band + 1, DEFAULT_BANDS));
   // Sound source and listener
+  // Places in m, angles in degrees, directivity in %
   sourceX = 10; sourceY = 6; sourceZ = 1.6; sourceWidth = 2; sourceAngle = 0; directivity = 0; monoSource = 0;
   listenerX = 10; listenerY = 18; listenerZ = 1.2; listenerAngle = 0;
   // Microphones
+  // Distances in cm, angles in degrees, patterns from 1 (omni) to 0 (figure of eight), levels in dB
   micArray = 2; micSpacing = 17; micAngle = 110; micPattern = 0.5; centreForward = 150; centreLevel = -3;
   // Output format, fixed when the program is compiled: 0 stereo, 1 surround, 2 binaural, 3 Ambisonics
   format = 0; ambisonicOrder = 3;
   sevenOne = 1; frontSpacing = 200; frontForward = 150; sideSpacing = 320; rearSpacing = 240; rearDistance = 300; rearPattern = 0.5; rearAngle = 150;
   headRadius = 8.75; torso = 1; pinna = 0; pinnaSize = 100; pinnaAmount = 50;
   // Decay
+  // `decayMode`: 0 the times of the room, 1 `bandDecay` (s), 2 those of the room times `bandTrim`; `decay` multiplies them all
   decayMode = 0; sabine = 0; decay = 1;
   DEFAULT_BANDS = (63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000);
   bandFreq(band) = ba.take(band + 1, DEFAULT_BANDS);
   bandDecay(band) = ba.take(band + 1, (3.4, 3.2, 3.0, 2.7, 2.4, 2.2, 2.0, 1.8, 1.6, 1.3, 1.0, 0.7));
   bandTrim(band) = 1;
   // Mix
+  // ms, then levels in dB, then %
   preDelay = 0; earlyLevel = 0; lateLevel = 0; diffuseLevel = 0; scattering = 20; width = 100; spatialization = 0;
   // Network
+  // `wallLinks` is a choice: 0 to 4 for 1, 2, 3, 4 or 6 walls on each side, 5 for all, 6 for as many as 100 lines allow
   wallLinks = 6; firstOrder = 0; wallFilters = 0;
+  // %, then Hz and ms for the lengths, % and Hz for the rotations, %
   diffusion = 30; modRate = 0.4; modDepth = 0.25; scatterModulation = 80; scatterRate = 2; lineDiffusion = 16.7;
 
+  // Hz: the memories are as long as this rate needs
   maxRate = 192000;
 
   //---- The room, its images and its microphones: roomreverb.lib, without its own late field ----
+  // On the left of each `=`, the field of roomreverb.lib; on the right, the one of this environment, that the program has set.
   room = rr.reverb[
     shape = shape; roomWidth = roomWidth; roomLength = roomLength; roomHeight = roomHeight; size = size;
     naveWidth = naveWidth; transeptDepth = transeptDepth; rotundaSides = rotundaSides; vaultRise = vaultRise; corners = corners; corner = corner;
@@ -285,20 +315,35 @@ reverb = environment {
     decayMode = decayMode; sabine = sabine; decay = decay; bandFreq = bandFreq; bandDecay = bandDecay; bandTrim = bandTrim;
     preDelay = preDelay; earlyLevel = earlyLevel; lateLevel = lateLevel; diffuseLevel = diffuseLevel; scattering = scattering; width = width; spatialization = spatialization;
     diffusion = diffusion; maxRate = maxRate;
-    // what the design depends on, how long it lasts and what replaces the late field
+    // What the design depends on, the frames it runs when the controls have come to their values, and what replaces the late field: the 11
+    // values of `lateAt`, the filter in front of the diffuse field (`lineCoef`), the energy of this field, and silence instead of the
+    // feedback delay network. `orderNow` and `emptying` speak of its lines: they are constants here.
     controls = controls; frame = frame; rest = 16; orderNow = 3; emptying = 0;
     wallsAt = wallsAt; fieldAt = fieldAt; echoesAt = echoesAt;
     lateAt = lateAt; lineCoef = colourCoef; scatteredField = scatteredField; late = silent;
   ];
+  // M capsules (two for each ear), L independent late sounds, O outputs, `rooms` values in the list that describes the room (`theRoom`)
   M = room.M; L = room.L; O = room.O; rooms = room.rooms; isEar = room.isEar; isSphere = format == 3;
   silent(l, r) = par(k, L, 0);
+  // All that the design depends on, in one bus: when a sum of these values changes, the design runs again (`fingerprint` of
+  // roomreverb.lib). The slow movements and the diffusion are not here: they act on the sound at once, without a design.
   controls = par(b, 12, (absorption(0, b), absorption(1, b), absorption(2, b), bandFreq(b), bandDecay(b), bandTrim(b))),
     roomWidth, roomLength, roomHeight, size, temperature, humidity, sourceX, sourceY, sourceZ, sourceWidth, sourceAngle, directivity, monoSource,
     listenerX, listenerY, listenerZ, listenerAngle, room.formatControls(format), decayMode, sabine, decay,
     shape, naveWidth, transeptDepth, rotundaSides, vaultRise, corners, par(n, 16, (corner(n, 0), corner(n, 1))),
     lateLevel, diffuseLevel, scattering, spatialization, wallLinks, wallFilters;
 
-  // When each part of the design is computed, in a frame: the positions 0 to 186 are those of the room and of its images.
+  // When each part of the design is computed. A frame has `frame` samples: 448, or 576 for the ears, and more over 48 kHz, so that it lasts
+  // about 10 ms. The design has a position in it, `room.position`, and each part its own, so that no sample has much to do:
+  //   0          the room (`theRoom`)             230 to 237  the filters of the walls, for the images
+  //   1 to 186   its images, 93 for each source   238 to 258  the mix of the diffuse field for the capsules
+  //   187        `theGeometry`                    259         `theMix`; from there, the echoes of the ears
+  //   188        `theLate`                        260         the readings: delay and gain from each node to each capsule
+  //   189 to 192 `theDecays`, one set each        261, 262    the lines: their layout, then their level
+  //   193 to 228 `theTops`, one response each     263 to 406  the sections of the lines, one section every 12 samples
+  //   229        `theColour`
+  // A part reads what the parts before it have found in this frame; what comes from a later part is one frame old. The design goes on for
+  // 0.6 s after the last change, while the controls glide, then for 16 frames with their last values, so that everything agrees.
   frame = (448 + 128 * isEar) * max(1, int(ma.SR / 48000 + 0.5));
   geometryAt = 187; decaysAt = 189; topsAt = 193; colourAt = 229; wallsAt = 230; fieldAt = 238; mixAt = 259; echoesAt = 259; readingsAt = 260;
   linesAt = 261; sectionsAt = 263;
@@ -308,13 +353,18 @@ reverb = environment {
   // Another number of walls, of halves of the ceiling or of links makes another network: the sound fades out, the lines are
   // emptied, the new ones are designed, and the sound comes back.
   MAXNODES = 19; MAXLINES = 342;
+  // The network that the room asks for: how many walls have a length (over 1 cm), and how many nodes are overhead (1, or 2 under a vault).
   asked = (room.at(1), room.theRoom) : ondemand(_named(rooms, \(l).(aa.clip(3, 16, sum(n, 16, long(l, n))), 1 + (room.extraOf(l, 14) > 0.05)))) with {
     long(l, n) = _sq(room.B(l, n, 0) - room.A(l, n, 0)) + _sq(room.B(l, n, 1) - room.A(l, n, 1)) > 1e-4;
   };
+  // How many walls on each side a wall is linked to: by the choice `wallLinks`, or the most that `fits`, in 100 lines.
   reachFor(W, others) = ba.if(wallLinks > 5.5, automatic, aa.clip(1, 16, rr._look(waveform {1, 2, 3, 4, 6, 16, 16}, wallLinks))) with {
     fits(r) = W * (min(W - 1, 2 * r) + others) + others * (W + others - 1) <= 100;
     automatic = ba.if(fits(16), 16, ba.if(fits(6), 6, ba.if(fits(4), 4, ba.if(fits(3), 3, ba.if(fits(2), 2, 1)))));
   };
+  // The network at work: w walls, o other nodes, r walls linked to each wall, n samples to wait, f the level of its sound, from 0 to 1.
+  // When it is not the one that is asked, f falls to 0 in 60 ms; then the numbers change (`swap`), and the sound waits for three frames,
+  // the time of a whole design, before it comes back in 60 ms.
   change = next ~ si.bus(5) with {
     next(w, o, r, n, f) = int(w1), int(o1), int(r1), int(n1), f1 with {
       W = asked : _, !; others = 1 + (asked : !, _); links = min(W - 1, 2 * reachFor(W, others));
@@ -331,26 +381,37 @@ reverb = environment {
   waiting = toWait > 0;
   // Samples since the new network works. Before, nothing enters it: a filter whose coefficients change while it sounds may give a burst.
   age = (\(y).(ba.if(waiting, 0, min(y + 1, 1 << 24)))) ~ _;
+  // The lines: those that arrive at the walls, then those that arrive at the other nodes, each linked to all the rest.
   netNodes = netWalls + netOthers;
   netLines = netWalls * (netLinks + netOthers) + netOthers * (netWalls + netOthers - 1);
 
   //---- Its geometry: the places of the nodes, the lengths of the lines ----
-  // Once a frame, in one sample: 16 turns for the walls that have a length, one for each node, one for each line.
+  // Once a frame, in one sample: 16 turns for the walls that have a length, one for each node, one for each line. The results are those of
+  // the last turn, when everything has been seen: 3 coordinates (m) for each of the 19 nodes, `reflect` of the three kinds of surface, then
+  // the sum, the least and the greatest of the lengths (samples), what enters the network and when (`energy`, `travel`), what is heard of
+  // it (`pickup`), and the sum of the lengths by the surface where the line arrives.
+  // A counter of the samples: the clock of the loops, and the place where the memories are written.
   time = (+(1) : &((1 << 24) - 1)) ~ _;
   theGeometry = (room.at(geometryAt) * (16 + netNodes + netLines), time, netWalls, netOthers, netLinks, room.theRoom) : ondemand(\(time, W, others, links).(_named(rooms, geometry(time, W, others, links))));
   geometry(time, W, others, links, l) = par(k, MAXNODES, par(i, 3, placeOf(k, i))), par(s, 3, reflect(s)), total(long, inLines), low, high, energy, travel, pickup, par(s, 3, total(long * (class(to) == s), inLines)) with {
     turn = (\(y).(ba.if(time != time', 0, y + 1))) ~ _;
     // the walls, in the order of a plan that turns to the left
     wall = turn < 16;
+    // this wall goes from a to b; `seen` counts those that are kept, and gives them their numbers. The place 16 of the table takes the
+    // others
     a(i) = _whole(room.wallFrom(l, turn & 15, i)); b(i) = _whole(room.wallTo(l, turn & 15, i));
     kept = wall & (_sq(b(0) - a(0)) + _sq(b(1) - a(1)) > 1e-4);
     seen = (\(y).(ba.if(turn == 0, 0, y) + kept)) ~ _;
     wallAt(f, n) = rwtable(17, 0.0, int(ba.if(kept, seen - 1, 16)), ba.take(f + 1, (a(0), a(1), b(0), b(1))), int(aa.clip(0, 15, n)));
-    // the nodes
+    // the nodes: k is the number of this one
     k = turn - 16; inNodes = (k >= 0) & (k < W + others);
+    // a plan that turns to the right: its walls in the reverse order, each from its end to its start
     straight = room.turningOf(l) > 0;
     number = ba.if(straight | (k == W - 1), k, W - 2 - k);
     from(i) = _whole(ba.if(straight, wallAt(i, number), wallAt(2 + i, number))); to_(i) = _whole(ba.if(straight, wallAt(2 + i, number), wallAt(i, number)));
+    // The node of a wall is where the first reflection meets it: the sound goes from the source S to the listener R as if it came straight
+    // from the image of S behind the wall. `along`: where on this path, `across`: where on the wall, both from 0 to 1. The node stays away
+    // from the corners, by 5 % of the wall, and from the floor and the ceiling, by 10 cm.
     S(i) = room.extraOf(l, i); R(i) = room.listenerAt(l, i);
     image = rr._mirrored(from, to_, S);
     along0 = rr._meetPath(R, image, from, to_); across0 = rr._meetWall(R, image, from, to_);
@@ -358,33 +419,42 @@ reverb = environment {
     along = ba.if(flat, 0.5, aa.clip(0, 1, along0)); across = ba.if(flat, 0.5, aa.clip(0.05, 0.95, across0));
     onWall(2) = aa.clip(0.1, room.extraOf(l, 3) - 0.1, R(2) + (S(2) - R(2)) * along);
     onWall(i) = from(i) + (to_(i) - from(i)) * across;
+    // the nodes overhead and on the floor come from the room, which keeps them inside the plan (`topNode` and `floorNode` of
+    // roomreverb.lib)
     above(2) = room.extraOf(l, 13); above(i) = ba.if(k == W, room.extraOf(l, 7 + i), room.extraOf(l, 9 + i));
     below(2) = 0; below(i) = room.extraOf(l, 11 + i);
     node(i) = _whole(ba.if(k < W, onWall(i), ba.if(k == W + others - 1, below(i), above(i))));
     placeOf(n, i) = rwtable(MAXNODES + 1, 0.0, int(ba.if(inNodes, k, MAXNODES)), node(i), int(n));
+    // the kind of surface: 0 a wall, 1 the ceiling, 2 the floor
     class(n) = (n >= W) + (n == W + others - 1);
-    // what enters the network from the first source, and what a microphone would hear of it
+    // What enters the network from the first source, and what a microphone would hear of it. `reflect`: the part of a pressure that a
+    // surface sends back, from its mean absorption in the five middle bands. Half of the pressure goes to each line, so a quarter of its
+    // energy.
     reflect(s) = sqrt(1 - rr._mean(5, \(b).(1 - 10 ^ (0.1 * room.lossAt(l, s, b + 4)))));
     sent = _sent(l, 0, node, room);
     apart(P, Q) = _whole(_apart(P, Q));
+    // distances from the node to the source and to the listener, and how many lines it has
     dS = max(0.1, apart(node, S)); dR = max(0.05, apart(node, R));
     arriving = _linesOf(W, others, links, k);
     part = arriving * 0.25 * _sq((sent : !, _) * _pick(3, class(k), reflect));
     total(x, on) = x * on : (\(y, x).(ba.if(turn == 0, 0, y) + x)) ~ _;
+    // `travel / energy` is the mean time (s) that this energy takes to come to the walls
     energy = total(part, inNodes); travel = total(part * (sent : _, !) / room.soundOf(l), inNodes);
     pickup = total(_sq(room.gainOf(l) / (1 + dR / dS)) * 4 / max(1, arriving), inNodes);
-    // the lines
+    // the lines: this one is the number n; its length is the way between its two nodes, in samples, 4 at least
     n = turn - 16 - W - others; inLines = n >= 0; at = max(0, n);
     to = _nodeOf(W, others, links, at);
     source = _comesFrom(W, links, to, at - _firstLine(W, others, links, to));
     long = max(4, _apart(placeOf(to), placeOf(source)) / room.soundOf(l) * ma.SR);
     low = (\(y).(ba.if(inLines, ba.if(n == 0, long, min(y, long)), y))) ~ _; high = (\(y).(ba.if(inLines, ba.if(n == 0, long, max(y, long)), y))) ~ _;
   };
-  // Way of the sound of a source to a node: distance (m) and gain, without the loss on the surface.
+  // Way of the sound of the source s (0 left, 1 right) to a node: distance (m) and gain, without the loss on the surface. The gain is
+  // 1 / distance, times what the source sends in this direction (`beam` is 1 for all directions alike, 0.5 for a cardioid).
   _sent(l, s, node, room) = far, (room.beamOf(l) + (1 - room.beamOf(l)) * sum(i, 3, room.facingAt(l, i) * (node(i) - source(i))) / far) / far with {
     source(i) = _whole(ba.if(s, room.sourceAt(l, 1, i), room.sourceAt(l, 0, i)));
     far = _whole(max(0.1, _apart(node, source)));
   };
+  // Names in the list of these results.
   geometries = 3 * MAXNODES + 12;
   ofGeometry(i) = theGeometry : ba.selector(i, geometries);
   places = theGeometry : si.bus(3 * MAXNODES), par(i, 12, !);
@@ -396,21 +466,34 @@ reverb = environment {
   lengthOn(s) = max(1, ofGeometry(3 * MAXNODES + 9 + s) / linesOn(s));
 
   //---- Its level, and the diffuse field that comes before it ----
+  // The 11 values that roomreverb.lib expects of a late field: a scale and a delay (1 and 0 here), its gain, its start (0 here); then for
+  // the diffuse field that comes before it, the time (s) when it starts, what is added to its time for the decay, the reflections in a
+  // second, its energy, and the times when it begins to fade out and ends; then the mean length of the lines (samples).
   theLate = (room.at(geometryAt + 1), par(i, 6, ofGeometry(3 * MAXNODES + 3 + i)), netLines, room.medianTime, room.theRoom) : ondemand(\(all, low, high, energy, travel, pickup, lines, median).(_named(rooms, level(all, low, high, energy, travel, pickup, lines, median)))) with {
     level(all, low, high, energy, travel, pickup, lines, median, l) = 1, 0, gain, 0, from, offset, c / max(0.1, room.pathOf(l)), field * _sq(room.gainOf(l) * room.diffuseOf(l)), out0, out0 + fadeTime, all / lines with {
+      // `c`: the speed of sound (m/s); `offset`: what the outputs are early by (s), when the direct sound is not delayed
       c = room.soundOf(l);
       offset = room.commonOf(l) / c;
+      // the energy that a sound leaves in each sample of a diffuse field, before its decay: the acoustics of the room give it from its
+      // volume
       field = 4 * ma.PI * c / (room.volumeOf(l) * ma.SR) * (_sq(room.beamOf(l)) + _sq(1 - room.beamOf(l)) / 3);
       // 0.47: the share of the energy that is heard, measured
+      // The network alone has another level, from the geometry: its gain is what brings `predicted` to `target`. 13.8155 is ln(10^6), 60 dB
+      // of energy: `exp(-13.8155 * t / T)` is what is left after t seconds of a decay time T.
       predicted = 0.47 * pickup * energy / max(1, all);
       target = field * _sq(room.gainOf(l)) * exp(-13.8155 * travel / max(1e-30, energy) / room.middleOf(l));
       gain = room.lateOf(l) * ba.if(predicted > 0, sqrt(target / max(1e-30, predicted)), 1);
       from = max(0, room.nearestOf(l) / c - offset);
       fadeTime = 0.035 + 0.25 * (high - low) / ma.SR;
+      // The diffuse field leaves when the network is full: after the median time of the second reflections, and 0.4 of a mean line. Its
+      // taps go no further than 1.6 s.
       out0 = min(max(from, median - offset) + 0.4 * all / lines / ma.SR, 1.6 - fadeTime);
     };
   };
   lateAt(i) = theLate : ba.selector(i, 11);
+  // The energy of the diffuse field at the time t (s): the decay of the room, times the share that at least one of the `(t - from) * rate`
+  // reflections has scattered, times the fade out from out0 to out1. It replaces `_scattered` of roomreverb.lib, which also counts the
+  // reflections of the orders that have no image: here the network has them.
   scatteredField(from, offset, rate, scattering, decay, energy, out0, out1, t) = (t >= from) * (t < out1) * energy * exp(-13.8155 * max(0, t + offset) / max(0.01, decay)) * share * fade with {
     share = 1 - max(1e-30, 1 - scattering) ^ (max(0, t - from) * rate);
     fade = ba.if(t > out0, _sq(cos(0.5 * ma.PI * min(1, (t - out0) / max(1e-4, out1 - out0)))), 1);
@@ -421,57 +504,76 @@ reverb = environment {
   // floor (`wallFilters` = 1). Two limits that a usual room does not meet: the fit is made for a delay that loses 120 dB at most, and
   // a gain does not pass 200 dB: a line that would ask more has the losses of a shorter one, the last value of the set.
   theDecays = (room.from(decaysAt, 4), room.position - decaysAt, meanLength, netLines, par(s, 3, linesOn(s)), par(s, 3, lengthOn(s)), room.theRoom) : ondemand(\(n, mean, lines).(_named(6 + rooms, \(l).(design(n, mean, lines, \(s).(_nth(l, s)), \(s).(_nth(l, 3 + s)), _part(l, 6, rooms)))))) with {
+    // n: the set of this sample. A set has 14 numbers: 12 gains, the level of the whole, and the longest delay that they serve for.
     design(n, mean, lines, count, length, l) = (par(b, 12, room.freqAt(l, b)), par(b, 12, time(b)), ref) : _losses : _named(14, \(g).(par(s, 4, par(k, 14, held(s, _nth(g, k)))))) with {
+      // each set is computed in its own sample, and kept while the others are computed
       held(s, x) = (\(y).(ba.if(n == s, x, y))) ~ _;
       on(s) = n == s;
       pick(f) = _pick(3, min(2, n), f);
+      // the fit is made for a mean line: of all the lines, or of those that arrive on this surface
       ref = _whole(ba.if(n == 3, mean, pick(length)));
       area(s) = room.extraOf(l, 4 + s);
+      // In a room a sound meets a surface as often as its area says; in the network, as the number of its lines says. The weight makes up
+      // for the difference: the losses of the three surfaces give together the decay of the room.
       weight = pick(area) / sum(s, 3, area(s)) * lines / pick(count);
+      // the time in which a line of this loss would lose 60 dB; if the decay is changed by hand, in the same proportion
       time(b) = ba.if(n == 3, room.timeAt(l, b), aa.clip(0.1, 30, 60 * ref / ma.SR * room.timeAt(l, b) / max(1e-3, room.extraOf(l, 15 + b)) / max(1e-6, loss(b))));
+      // the loss (dB) of the mean line: on the surface, for as many reflections as its length has mean paths of the room; then in the air
       loss(b) = 0 - pick(\(s).(room.lossAt(l, s, b))) * weight * ref / (room.pathOf(l) / room.soundOf(l) * ma.SR) + room.airAt(l, b) * ref / ma.SR * room.soundOf(l);
     };
   };
   lossOf(s, k) = theDecays : ba.selector(14 * s + k, 56); // k = 12: the level, 13: the longest delay
+  // Frequencies (Hz) and times (s) of the bands, and the mean time of the five middle ones, in the list of the room.
   freqOf(b) = room.theRoom : ba.selector(room.o1 + 55 + 2 * b, rooms);
   decayTimeOf(b) = room.theRoom : ba.selector(room.o1 + 56 + 2 * b, rooms);
   middleTime = room.theRoom : ba.selector(room.o1 + 81, rooms);
   // The highest level of these responses: for 32 lengths, from the shortest line to the longest; for the diffuse field; for the
   // 3 surfaces. It keeps every loop under 0 dB, whatever the settings.
+  // theTops: 0 to 31 the lengths, in geometric progression; 32 the diffuse field; 33 to 35 the walls, the ceiling and the floor.
   tops = 36;
   topLow = max(1, shortest); topHigh = max(1.01 * topLow, longest);
   theTops = (room.from(topsAt, tops), room.position - topsAt, topLow, topHigh, room.centroid * ma.SR, par(s, 3, lengthOn(s)), par(b, 12, freqOf(b)), theDecays) : ondemand(\(n, low, high, centre, r0, r1, r2).(_named(68, top(n, low, high, centre, r0, r1, r2)))) with {
+    // n: the response of this sample; l: the 12 frequencies, then the 4 sets of `theDecays`
     top(n, low, high, centre, r0, r1, r2, l) = _whole(rr._decayTop(\(b).(_nth(l, b)), db)) : \(x).(par(i, tops, (\(y).(ba.if(n == i, x, y))) ~ _)) with {
       delay = _whole(min(pick(13), ba.if(n < 32, low * (high / low) ^ (n / 31.0), ba.if(n == 32, max(0, centre), ba.if(n == 33, r0, ba.if(n == 34, r1, r2))))));
       set = ba.if(n < 33, 3, n - 33);
       db(k) = _whole(pick(k) * delay); pick(k) = _pick(4, set, \(s).(_nth(l, 12 + 14 * s + k)));
     };
   };
-  // The colour of the diffuse field: the loss at the mean time of its energy, beside that of the middle bands.
+  // The colour of the diffuse field: the loss at the mean time of its energy, beside that of the middle bands. 12 sections of 5
+  // coefficients, then a gain; under 24 dB, whatever the bands ask.
   theColour = (room.at(colourAt), min(lossOf(3, 13), room.centroid * ma.SR), (theTops : ba.selector(32, tops)), middleTime, par(b, 12, freqOf(b)), par(k, 13, lossOf(3, k))) : ondemand(\(delay, top, middle).(_named(25, colour(max(0, delay), top, middle)))) with {
     colour(delay, top, middle, l) = par(k, 12, rr._decaySection(\(b).(_nth(l, b)), k, db(k))), ba.db2linear(min(even + 60 * delay / ma.SR / max(0.01, middle), 24 - top)) with {
       db(k) = _whole(_nth(l, 12 + k) * delay);
       even = _under(0.02, 0.005, _nth(l, 24) * delay, top, sum(k, 12, abs(db(k))));
     };
   };
+  // for roomreverb.lib, which has one filter for each line (i): here there is one
   colourCoef(i, f) = theColour : ba.selector(f, 61);
 
   //---- How the microphones hear the nodes ----
-  // The capsule c hears the node at P after a delay (samples) and with a gain; e: 0 for the sound itself, then the echo of the
-  // shoulders and the 5 echoes of the outer ear (binaural).
+  // The capsule c hears the node at P after a delay (samples) and with a gain. l: the list of the room, then the three `earSettings`; e: 0
+  // for the sound itself, then the echo of the shoulders and the 5 echoes of the outer ear (binaural).
   heardAt(l, P, c, e) = aa.clip(2, 1e6, (far + rr._earPath(isEar, room.radiusOf(l), cosine) + echo(isEar, 0)) / room.soundOf(l) * ma.SR), strength with {
     capsule(i) = _whole(_pick(M, c, \(k).(room.capsuleAt(l, k, i)))); axis(i) = _whole(_pick(M, c, \(k).(room.axisAt(l, k, i))));
     pattern = _whole(_pick(M, c, \(k).(room.patternAt(l, k))));
     to(i) = _whole(P(i) - capsule(i));
     far = _whole(max(0.05, sqrt(sum(i, 3, _sq(to(i))))));
+    // The node already has the attenuation 1 / dS of the way from the source: 1 / (1 + far / dS) = dS / (dS + far) takes it to 1 / (dS +
+    // far), the one of the whole way.
     dS = max(0.1, _apart(P, room.extraOf(l)));
     cosine = _whole(sum(i, 3, axis(i) * to(i)) / far);
+    // a microphone has its pattern; an ear has two capsules, the low part of the sound (even) and the high part (odd), the only one in the
+    // shadow of the head
     from(0) = rr._heardFrom(0, pattern, cosine); from(1) = ba.if(c % 2, rr._heardFrom(2, 1, cosine), 1);
     strength = (pattern >= 0) * room.gainOf(l) * from(isEar) / (1 + far / dS) * echo(isEar, 1);
+    // f = 0: what the echo adds to the way (m), f = 1: its strength
     echo(0, f) = f;
     echo(1, f) = ba.if(e < 1, f, ba.take(f + 1, (longer, power))) with {
+      // n = 0 the shoulders, 1 to 5 the outer ear; the numbers are those of `theEchoes` of roomreverb.lib (Brown and Duda, 1998)
       n = max(0, e - 1);
       toward(i) = _whole(to(i) / far);
+      // the ears look at -100 and 100 degrees: their sum and their difference give the front and the right of the head
       front(i) = (room.axisAt(l, 0, i) + room.axisAt(l, 2, i)) / (2 * cos(ma.PI * 5 / 9.0)); right(i) = (room.axisAt(l, 2, i) - room.axisAt(l, 0, i)) / (2 * sin(ma.PI * 5 / 9.0));
       up = max(0, toward(2)); height = rr._arcsine(toward(2));
       side = rr._arcsine(sum(i, 3, toward(i) * right(i)) / max(1e-9, sqrt(_sq(toward(0)) + _sq(toward(1)))));
@@ -482,7 +584,8 @@ reverb = environment {
       power = ba.if(n < 1, 0.35 * _nth(l, rooms + 1) * up * (c % 2 == 0), E(0) * _nth(l, rooms + 2));
     };
   };
-  // What the design of the readings depends on, beside the room: the size of the outer ear, the shoulders, the outer ear.
+  // What the design of the readings depends on, beside the room, 3 signals in every format: the size of the outer ear, the shoulders, the
+  // outer ear.
   earSettings = settingsOf(isSphere) with { settingsOf(0) = par(i, 3, earSetting(isEar, i)); settingsOf(1) = sphereSettings; };
   earSetting(0, i) = 0; earSetting(1, i) = ba.take(i + 1, (pinnaSize / 100, torso, pinna * aa.clip(0, 1, pinnaAmount / 100)));
 
@@ -500,20 +603,28 @@ reverb = environment {
   // and above a frequency, so that two capsules are as alike as in a diffuse field: the distances already do a part of it.
   V = min(4, L);
   theMix = (room.at(mixAt) * (netNodes + 21), time, netNodes, room.crossover, places, room.theRoom, earSettings) : ondemand(\(time, nodes, crossover).(_named(3 * MAXNODES + rooms + 3, \(h).(mixes(time, nodes, crossover, h))))) with {
+    // for the band under the crossover then for the band over it, L capsules by V versions: the share of the version v in the capsule a.
+    // `netNodes` turns add up what the nodes give, then 21 turns try to find the shares.
     mixes(time, nodes, crossover, h) = par(band, 2, factors(band, ba.take(band + 1, (0.5, ma.PI)) * crossover)) with {
       turn = (\(y).(ba.if(time != time', 0, y + 1))) ~ _;
       inNodes = turn < nodes; trial = max(0, turn - nodes);
+      // h: the places of the nodes, then the room and the `earSettings` (l)
       l = _part(h, 3 * MAXNODES, rooms + 3);
       P(i) = _whole(_pick(MAXNODES, min(turn, MAXNODES - 1), \(k).(_nth(h, 3 * k + i))));
       of(a) = a * (1 + isEar); // the capsule of a late sound
       delay(a) = _whole((heardAt(l, P, of(a), 0) : _, !)); gain(a) = _whole((heardAt(l, P, of(a), 0) : !, _));
       total(x) = x * inNodes : (\(y, x).(ba.if(turn == 0, 0, y) + x)) ~ _;
+      // what the capsule a hears of all the nodes, when nothing is alike between them
       power(a) = _whole(total(_sq(gain(a))));
       live(k) = room.patternAt(l, of(k)) >= 0;
+      // for an ear, its place on the head: the capsules of a head are all at its centre
       place(k, i) = placeOf(isEar, k, i); placeOf(0, k, i) = room.capsuleAt(l, k, i); placeOf(1, k, i) = room.listenerAt(l, i) + room.radiusOf(l) * room.axisAt(l, 2 * k, i);
       apart(a, b) = _whole(rr._root(sum(i, 3, _sq(place(a, i) - place(b, i)))));
+      // the part of a diffuse field that the pattern of a capsule lets in
       kept(k) = _sq(pattern(k)) + _sq(1 - pattern(k)) / 3; pattern(k) = room.patternAt(l, of(k));
       factors(band, f) = (par(a, L, pivot(a) > 1e-6) : ba.parallelMin(L)), par(a, L, par(v, V, share(a, v))) : first with {
+        // Coherence of the capsules a and b, from -1 to 1. `given`: what the distances to the nodes make of it, if the versions were the
+        // same; `wanted`: that of a diffuse field, sin(kd) / kd for the distance d, less when the patterns look at different sides.
         given(a, b) = _whole(ba.if(power(a) * power(b) > 0, total(gain(a) * gain(b) * cos(2 * ma.PI * f / ma.SR * (delay(a) - delay(b)))) / sqrt(max(1e-30, power(a) * power(b))), 0));
         wanted(a, b) = live(a) * live(b) * aa.clip(-1, 1, same * ba.if(kd < 1e-6, 1, sin(kd) / max(1e-6, kd))) with {
           same = (pattern(a) * pattern(b) + (1 - pattern(a)) * (1 - pattern(b)) * sum(i, 3, room.axisAt(l, of(a), i) * room.axisAt(l, of(b), i)) / 3) / sqrt(max(1e-30, kept(a) * kept(b)));
@@ -521,6 +632,9 @@ reverb = environment {
         };
         // what the versions have to add
         coherence(a, b) = _whole(ba.if(abs(given(a, b)) < 1e-3, 0, aa.clip(-1, 1, wanted(a, b) / ba.if(abs(given(a, b)) < 1e-3, 1, given(a, b)))));
+        // The shares are a matrix whose product with its transpose is `coherence`: its Cholesky factor. The third argument says where the
+        // place (a, b) is: 0 over the diagonal, 1 on it, 2 under it; it lets the recursion stop when the program is compiled, and so does
+        // `known`. A matrix that no sounds can have gives a pivot under 0: each trial brings it nearer to independence, by 5 %.
         factor(a, b, 0) = 0;
         factor(a, b, 1) = sqrt(max(1e-6, pivot(a)));
         factor(a, b, 2) = _whole(((1 - 0.05 * trial) * coherence(a, b) - sum(k, max(1, b), known(k < b, a, b, k))) / factor(b, b, 1));
@@ -528,54 +642,80 @@ reverb = environment {
         known(0, a, b, k) = 0;
         known(1, a, b, k) = factor(a, k, 2) * factor(b, k, (b > k) + 1);
         element(a, v) = factor(a, v, (a > v) + (a >= v));
+        // V versions for L capsules: the last columns of the factor may be missing, the energy is brought back to 1
         share(a, v) = element(a, v) / sqrt(max(1e-12, sum(w, V, _sq(element(a, w)))));
+        // the shares of the first trial that succeeds; the last one, independence, always does
         first(ok) = par(i, L * V, (\(y, x).(ba.if(take, x, y))) ~ _) with { on = turn >= nodes; take = on & ok & ((done' == 0) | (trial == 0)); done = ba.if(trial == 0, ok & on, _ | ok) ~ _; };
       };
     };
   };
+  // high: 0 under the crossover, 1 over it; two capsules of an ear have the same shares
   mixOf(high, c, v) = theMix : ba.selector(L * V * high + V * int(c / (1 + isEar)) + v, 2 * L * V);
 
   //---- The sound: all the lines, one after the other, for each sample ----
-  // A block that runs `turns` times for each sample. A turn computes one line, with the same code for all of them, then one
-  // reading: what one capsule hears of one node.
+  // A block that runs `turns` times for each sample: `'` and `~` go from a turn to the next inside. A turn computes one line, with the same
+  // code for all of them, then one reading: what one capsule hears of one node.
+  // Sizes of the memories, in samples: the lines (all in one table), the all-pass filters at their ends, what left the nodes, the sources.
+  // Powers of 2: a place in a ring is found by `&`.
   grown = 1 << int(ceil(log(maxRate / 48000.0) / log(2))); // 4 for 192 kHz
   POOL = (1 << 20) * grown; POOLA = (1 << 18) * grown; POOLB = (1 << 18) * grown; POOLS = (1 << 16) * grown;
   TURNS = 512; PASSES = 2 * TURNS - 2; // more turns than the lines, twice
-  WAYS = 1 + 6 * isEar;
+  WAYS = 1 + 6 * isEar;  // ways from a node to an ear: the sound itself, the shoulders, 5 echoes of the outer ear
+  // Only what sounds is computed: the ways and the capsules in use, and for 0.3 s those that were, while their gain goes down.
   lasting(x) = (x > 0) | (((\(y).(ba.if(x > 0, int(0.3 * ma.SR), max(0, y - 1)))) ~ _) > 0);
   ways = waysOf(isEar); waysOf(0) = 1; waysOf(1) = ba.if(lasting(pinna), 7, 1 + lasting(torso));
   used = usedOf(format); usedOf(0) = 2 + lasting(room.decca); usedOf(1) = 5 + 2 * lasting(sevenOne); usedOf(2) = 4; usedOf(3) = 1;
+  // one turn more than the lines, which ends the last node
   turns = max(netLines + 1, netNodes * used * ways);
   soft = si.smooth(ba.tau2pole(0.005));
   slow = si.smooth(ba.tau2pole(0.03));
 
   // What moves the network, once for each sample: the delays sway, and pairs of waves turn before they are scattered.
+  // samples; gain of the all-pass filters, 0.6 at most
   depth = 0.001 * aa.clip(0, 2, modDepth) * ma.SR : soft;
   dispersion = 0.6 * aa.clip(0, 1, lineDiffusion / 100) : soft;
   swayPhase = angle(modRate, 1, 3200); turnPhase = angle(max(0, scatterRate) * 16, turnNow, 1600) - 2 * ma.PI * 16 * max(0, scatterRate) / ma.SR;
   // An angle that goes on, in radians; it comes back after a number of whole turns that suits the rates of all the lines.
   angle(rate, on, whole) = 2 * ma.PI * whole * (on * rate / whole / ma.SR : (+ : ma.frac) ~ _);
+  // the rotations are computed every 16 samples: their angle goes on by 16 samples at once, and their depth follows its control in 30 ms
   turnNow = (time & 15) == 1;
   turnDepth = (\(y).(ba.if(1 - 1', most, y + turnNow * (1 - exp(-16 / (0.03 * ma.SR))) * (most - y)))) ~ _ with { most = 1.5 * aa.clip(0, 1, scatterModulation / 100); };
 
+  // one section of all the lines every 12 samples: the design of 100 lines by 12 sections is spread on 144 samples
   sectionNow = room.from(sectionsAt, 12 * 12) & ((room.position - sectionsAt) % 12 == 0);
   // The sections of all the lines are emptied: their coefficients are 0 after 12 samples, then each one passes its last two samples to the next.
   EMPTY = 64;
   clearing = toWait > 3 * frame - EMPTY;
+  // the section that is designed now: its frequency, its Q, and its gain (dB for a sample of delay) in each of the four sets of losses
   section = ba.if(clearing, time % 12, int(aa.clip(0, 11, (room.position - sectionsAt) / 12)));
   sectionFreq = _pick(12, section, freqFor); sectionQ = _pick(12, section, qFor); sectionLoss(s) = _pick(12, section, \(k).(lossOf(s, k)));
   freqFor(0) = sqrt(freqOf(0) * freqOf(1)); freqFor(11) = sqrt(freqOf(10) * freqOf(11)); freqFor(k) = freqOf(k);
   qFor(0) = rr._shelfQ; qFor(11) = rr._shelfQ; qFor(k) = rr._octaves(max(1 / 3.0, 0.5 * log(freqOf(k + 1) / freqOf(k - 1)) / log(2)));
+  // the losses of each surface, unless the decay is given band by band
   materials = (wallFilters > 0) & (decayMode != 1);
 
+  // The list h that the lines and the readings share. Its places: 0 to 3, the gain of the section of this sample in the four sets of
+  // losses; 4 to 7, the level of the whole; 8 to 11, the sum of the gains without their signs; 12 to 15, the longest delay they serve for;
+  // 16 to 51, `theTops`; then 3 mean lengths, 3 reflections, 3 coordinates for each node, the room, and the 3 `earSettings`. The functions
+  // `...In(h)` below read it.
   lineSettings = lineSettingsFor(sectionLoss);
   lineSettingsFor(loss) = par(s, 4, loss(s)), par(s, 4, lossOf(s, 12)), par(s, 4, sum(k, 12, abs(lossOf(s, k)))), par(s, 4, lossOf(s, 13)), theTops, par(s, 3, lengthOn(s)), par(s, 3, reflectOf(s)), places, room.theRoom, earSettings;
   settings = 16 + tops + 6 + 3 * MAXNODES + rooms + 3;
 
+  // The loop. All that it needs comes by its inputs, in groups of arguments, the list h last: a state of the outside that a block reads
+  // without an input would be copied inside, and would go at its pace. The first one is the clock, how many turns; the others keep the same
+  // value during these turns.
+  //   x0, x1: the sources; time, age: samples; waiting: 1 while a new network is designed
+  //   W, others, links, N: walls, other nodes, walls linked to a wall, lines; readings, ways: how many
+  //   depth, dispersion, sway, swayPhase: movement of the lengths; turnNow, turnDepth, turnPhase: rotation of the waves
+  //   readNow, lineNow, gainNow, sectionNow, clearing: 1 in the samples when this part of the design runs
+  //   section, freq, Q: the section that is designed; materials: losses by surface; low, high, all: shortest, longest, and sum of the lengths
   theNetwork(x0, x1) = (turns, x0, x1, time, age, waiting, netWalls, netOthers, netLinks, netLines, netNodes * used * ways, ways, depth, dispersion, 2 * ma.PI * modRate / ma.SR, swayPhase, turnNow | waiting, turnDepth, turnPhase,
       room.at(readingsAt), room.at(linesAt), room.at(linesAt + 1), sectionNow, clearing, section, sectionFreq, sectionQ, materials, topLow, topHigh, allLengths, lineSettings)
     : ondemand(\(x0, x1, time, age, waiting, W, others, links, N, readings, ways).(\(depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, readNow, lineNow, gainNow, sectionNow, clearing).(\(section, freq, Q, materials, low, high, all).(_named(settings, sounds(x0, x1, time, age, waiting, W, others, links, N, readings, ways, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, readNow, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all))))));
 
+  // A turn: a line while there are some, then a reading while there are some. Each is in an `ondemand` of its own, with a clock 0 or 1:
+  // the turns that have only one of the two cost only this one.
   sounds(x0, x1, time, age, waiting, W, others, links, N, readings, ways, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, readNow, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h)
     = (t < readings, theLines, time, age, waiting, W + others, ways, readNow, h) : ondemand(_named(V + 1, \(leaves).(\(time, age, waiting, K, ways, readNow).(_named(settings, heard(isSphere, leaves, time, age, waiting, K, ways, readNow)))))) with {
     t = _counted(time, 65535);
@@ -583,38 +723,50 @@ reverb = environment {
       : ondemand(\(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase).(\(turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all).(_named(settings, line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all)))));
   };
 
-  // One reading: the capsule c hears the node k by the way e. The first ones, one for each node, also write in a memory what
-  // left the nodes a sample ago: V versions of what is scattered, then the first reflection.
+  // One reading: the capsule c hears the node k by the way e (0 the sound itself, then the echoes of an ear). k moves at each turn, then e,
+  // then c. The first ones, one for each node, also write in a memory what left the nodes a sample ago, `leaves`: V versions of what is
+  // scattered, then the first reflection. The results are, for each capsule, these V + 1 sounds.
   heard(sphere, leaves, time, age, waiting, K, ways, readNow, h) = result(sphere) with {
     result(0) = par(i, M, ((last & (c == i), par(m, V + 1, sumOf(m))) : ondemand(si.bus(V + 1))));
     // Ambisonics: a node is heard once, then goes to each channel with the gains of its directions. These are written in two sets
     // in turn, as the taps of the images are; both are computed while the sound goes from one to the other.
     result(1) = (last, sumSphere(0), sumSphere(1)) : ondemand(si.bus(2 * O));
+    // alone: 1 for the first reflections, from the direction of the node; 0 for the V versions, from the four places around it
     sumSphere(alone) = (firstOn | (1 - alone) | (writing > 0), k == 0, par(m, V + 1, reading(m)), weightOf(0), weightOf(1), k, writing, directed)
       : ondemand(\(new).(_named(V + 1, \(x).(\(w0, w1, k, writing).(_named(O, \(g).(par(c, O, summed(c)) with {
+        // c: the channel; new: 1 for the first node; w0, w1: the levels of the two sets of gains
         summed(c) = _summed(new, w0 * set(0, c) + w1 * set(1, c));
         set(b, c) = ofSphere(alone, \(p).(rwtable(513, 0.0, int(ba.if(writing > 0, k + 32 * (writing - 1), 512)), _nth(g, c), int(k + 32 * (p + 8 * b))) * _nth(x, p)));
         ofSphere(0, f) = 0.5 * sum(p, V, f(p)); ofSphere(1, f) = f(V);
       }))))))) ;
+    // `sphereSettings`, here in the place of the `earSettings`: what is written now, the level of the set 1, whether the first reflections
+    // are heard
     writing = int(_nth(roomIn(h), rooms)); weightOf(0) = 1 - weightOf(1); weightOf(1) = _nth(roomIn(h), rooms + 1); firstOn = _nth(roomIn(h), rooms + 2) > 0;
     directed = (writing > 0, k, int(writing - 1) & 7, h) : ondemand(\(k, p).(_named(settings, \(h).(directionsOf(roomIn(h), placeIn(h, k), p)))));
+    // the version m, by cubic interpolation, and with the gain of this reading
     reading(m) = sum(j, 4, strength * _cubic(j, part) * leaving(m, whole - 1 + j));
+    // the number of the turn, and the three loops: the node, the way, the capsule
     t = _counted(time, 1023);
     k = (\(y).(ba.if((t == 0) | (y == K - 1), 0, (y + 1) & 31))) ~ _;
     e = (\(y).(ba.if(t == 0, 0, ba.if(k == 0, ba.if(y == ways - 1, 0, (y + 1) & 7), y)))) ~ _;
     c = (\(y).(ba.if(t == 0, 0, (y + ((k == 0) & (e == 0))) & 7))) ~ _;
     first = (k == 0) & (e == 0); last = (k == K - 1) & (e == ways - 1);
+    // each node has its part of the memory, a ring of `nodeRoom` samples; the place POOLB takes what is not written
     nodeRoom = int(POOLB / K);
     written = ba.if(t < K, (time - 1 + k * nodeRoom) & (POOLB - 1), POOLB);
     leaving(m, d) = rwtable(POOLB + 1, 0.0, int(written), _nth(leaves, m), int((time + k * nodeRoom - d) & (POOLB - 1)));
+    // The delay and the gain of each reading are designed once a frame, in one sample, and stay in a table. `slot` is the number of the
+    // reading.
     slot = (k + 32 * (e + 8 * c)) & (SLOTS - 1);
     target = (readNow, k, c, e, h) : ondemand(\(k, c, e).(_named(settings, \(h).(heardAt(roomIn(h), placeIn(h, k), c, e)))));
     aim(f) = rwtable(SLOTS + 1, 0.0, int(ba.if(readNow, slot, SLOTS)), (target : ba.selector(f, 2)), int(slot));
     // the delay glides, the gain follows in 30 ms
     delay = again(\(y).(ba.if(waiting, d, y + aa.clip(-0.25, 0.25, d - y)))) with { d = min(aim(0), nodeRoom - 4); };
     gain = again(\(y).(ba.if(waiting, aim(1), y + (1 - exp(-1 / (0.03 * ma.SR))) * (aim(1) - y))));
+    // a state for each reading: what it was at the same reading of the sample before
     again(f) = f ~ _kept(SLOTS, slot);
     whole = int(delay); part = delay - whole;
+    // nothing is heard of what was in the memory before this network
     strength = gain * (age > whole + 2);
     sumOf(m) = _summed(first, reading(m));
   };
@@ -624,21 +776,30 @@ reverb = environment {
   placeIn(h, k, i) = _whole(_pick(MAXNODES, k, \(n).(_nth(h, 22 + tops + 3 * n + i))));
   roomIn(h) = _part(h, 22 + tops + 3 * MAXNODES, rooms + 3);
 
-  // One line: its delay, its losses, then the node where it arrives. Its results: at the turn k, what left the node k a sample
-  // ago. A state of the line is what it was at its own turn for the sample before.
+  // One line: its delay, its losses, then the node where it arrives. Its results, V + 1 signals: at the turn k, what left the node k a
+  // sample ago. A state of the line is what it was at its own turn for the sample before.
   line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h) = step ~ (_, _) : !, !, si.bus(V + 1) with {
+    // before, waves: the pressure of a node and the wave of a line at the turn before; further delays, in turns, give those of the other
+    // lines
     step(before, waves) = pressure, wave, par(m, V, left(whatLeaves(m))), left(entering) with {
+      // the number of the line; `held` and `again` make a state for each line
       n = _counted(time, TURNS - 1);
       held = _kept(TURNS, n);
       again(f) = f ~ held;
       real = n < N; // the last turn, after all the lines, ends the last node
+      // 0 while a new network is waited for: it empties the memories
       clean = age > 0;
 
       //-- What the design gives to each line, in tables
       nowLine = lineNow & real; nowGain = gainNow & real;
+      // a value for each line, written when `on`; the last place of the table takes the others
       ofLine(on, x) = rwtable(TURNS, 0.0, int(ba.if(on, n, TURNS - 1)), x, int(n)); ofLineInt(on, x) = rwtable(TURNS, 0, int(ba.if(on, n, TURNS - 1)), int(x), int(n));
+      // the 6 results of `layout`. `code` holds four small numbers: 5 bits for j, 5 for the count, 5 for the node, 2 for the kind of
+      // surface
       designed = (nowLine, n, W, others, links, N, h) : ondemand(\(n, W, others, links, N).(_named(settings, layout(n, W, others, links, N))));
       code = ofLineInt(nowLine, designed : ba.selector(0, 6));
+      // how many turns ago the pressure of the node where this line starts was complete, and the wave that came back there by the same way
+      // was computed
       totalAt = ofLineInt(nowLine, designed : ba.selector(1, 6)); backAt = ofLineInt(nowLine, designed : ba.selector(2, 6));
       class = (code >> 15) & 3;
       // each line has its own part of the memory, cut again for each new network: 5/4 of its length, and an equal share of the rest
@@ -648,28 +809,39 @@ reverb = environment {
         size = int(more * length + (POOL - more * all) / (N + 1) - 1);
         start = (\(y).(ba.if(n == 0, 0, y + size'))) ~ _;
       }));
+      // where the part of this line starts, and its size. The length keeps a margin for the movement of the delay: 2 % and 2 ms.
       partAt = ofLineInt(cut, (share : _, !)); partSize = ofLine(cut, (share : !, _));
       length = min(ofLine(nowLine, designed : ba.selector(3, 6)), (partSize - 0.002 * ma.SR - 32) / 1.02);
       level = ofLine(nowGain, (nowGain, class, length, materials, low, high, h) : ondemand(\(class, length, materials, low, high).(_named(settings, levelOf(class, length, materials, low, high)))));
 
       //-- The delay: what left the other node, a sample ago, is written now
+      // The wave that a node sends in a line is its pressure less the wave that came from there: this is the scattering, and it keeps the
+      // energy
       leaves = (de.delay(PASSES, totalAt - 1, before) - de.delay(PASSES, backAt - 1, waves)) * clean;
+      // what entered this line d samples ago
       ago(d) = rwtable(POOL, 0.0, int((time - 1 + partAt) & (POOL - 1)), leaves, int((time + partAt - d) & (POOL - 1)));
+      // The length glides by 1/16 of a sample per sample. `inner`: the quarter of the line that is in the all-pass filter; it only changes
+      // by a factor of two or more, for a jump here is heard.
       now = again(\(y).(ba.if(waiting, length, y + aa.clip(-1 / 16.0, 1 / 16.0, length - y))));
       quarter = max(1, int(0.25 * now + 0.5));
       inner = again(\(y).(ba.if(waiting | (2 * quarter < y) | (quarter > 2 * y), quarter, y)));
       // a slow sine for each line
       swaying = turning ~ (held, held) : _, ! with {
         turning(s, c) = s1, ba.if(waiting, cos0, c - w * s1) with { s1 = ba.if(waiting, sin0, s + w * c); };
+        // radians per sample; 32 rates, the fastest 36 % over the slowest. The angles of the lines start 2.39996 rad apart, the golden
+        // angle.
         w = sway * (1 + 0.37 / 32 * (n & 31));
         start = (waiting, 2.39996 * n + swayPhase * (1 + 0.37 / 32 * (n & 31))) : ondemand(\(a).(sin(a), cos(a + 0.5 * w))); // half a sample ahead, for the sine is computed first
         sin0 = start : _, !; cos0 = start : !, _;
       };
+      // The delay between two samples by an all-pass filter of the first order, which has no loss in the treble: `eta` is its coefficient.
       d = max(3, now - inner + depth * swaying);
       whole = int(d - 0.5); eta = (1 - (d - whole)) / (1 + (d - whole));
       read = again(\(y).((eta * (ago(whole) - y) + ago(whole + 1)) * (age > whole + 1)));
       // the last quarter of the line is an all-pass filter
       dispersed = (passing ~ _) : !, _ with {
+        // w: what is written, `in` of the turn before. The ring of this filter is at a quarter of the place of the line, in a memory of a
+        // quarter of the size
         passing(w) = in, out - dispersion * in with {
           at = time + (partAt >> 2);
           out = rwtable(POOLA, 0.0, int((at & (POOLA - 1))'), w, int((at - int(inner)) & (POOLA - 1))) * (age > inner);
@@ -677,10 +849,14 @@ reverb = environment {
         };
       };
 
-      //-- The losses: 12 sections. What a section takes from the past is summed first: the sound crosses it in one product and one sum
+      //-- The losses: 12 sections of the second order, one after the other
+      // The two samples before x and before y are 1 and 2 times N + 1 turns ago: a sample has N + 1 turns. What a section takes from the
+      // past is summed first: the sound crosses it in one product and one sum
       sectionOn = (sectionNow | clearing) & real;
       coefs = (sectionOn, class, length, materials, clearing, section, freq, Q, h) : ondemand(\(class, length, materials, clearing, section, freq, Q).(_named(settings, sectionOf(class, length, materials, clearing, section, freq, Q))));
+      // b0, b1, b2, a1, a2 (f) of the section q of this line
       coef(q, f) = rwtable(16 * TURNS, 0.0, int(ba.if(sectionOn, 16 * n + section, 16 * TURNS - 1)), (coefs : ba.selector(f, 5)), int(16 * n + q));
+      // `back` has one turn less: y comes by a `~`
       past(p, x) = de.delay(PASSES, p * (N + 1), x); back(p, y) = de.delay(PASSES, p * (N + 1) - 1, y);
       filter(0) = shelf(0); filter(11) = shelf(11); filter(q) = bell(q);
       shelf(q) = \(x).((\(y).(coef(q, 0) * x + _whole(coef(q, 1) * past(1, x) - coef(q, 3) * back(1, y) + coef(q, 2) * past(2, x) - coef(q, 4) * back(2, y)))) ~ _);
@@ -688,33 +864,40 @@ reverb = environment {
       bell(q) = \(x).((\(y).(coef(q, 0) * x + _whole(coef(q, 3) * (past(1, x) - back(1, y)) + coef(q, 4) * (past(2, x) - back(2, y)) + (1 - coef(q, 0)) * past(2, x)))) ~ _);
       arrives = dispersed : seq(q, 12, filter(q)) : *(level);
 
-      //-- The node: here the line is the one before, n - 1, for the line n is known too
+      //-- The node: here the line is the one before, n - 1, for the line n is known too, and a pair of waves needs both
       code1 = code'; j1 = code1 & 31; count1 = (code1 >> 5) & 31; node1 = (code1 >> 10) & 31;
       // a pair of waves turns by a slow angle, computed every 16 samples
+      // Two waves that turn together, a and b: `cos * a - sin * b`, then `sin * a + cos * b`. Their energy is the same before and after.
       second = j1 & 1; paired = second | (j1 + 1 < count1);
       angles = (turnNow, paired, (n - 1 - second) >> 1, turnDepth, turnPhase) : ondemand(\(paired, p, most, phase).(ba.if(paired, cos(a), 1), ba.if(paired, sin(a), 0) with { a = _whole(most * sin(2.39996 * p + phase * (1 + 0.29 / 16 * (p & 15)))); }));
       wave = ofLine(turnNow, (angles : _, !)) * arrives' + ofLine(turnNow, (angles : !, _)) * ba.if(second, arrives'', 0 - arrives);
+      // the sum of the waves of the node, with the weights of the version m; it is complete with its last line
       whatLeaves(m) = _summed(j1 == 0, weight(m) * wave);
       weight(m) = rdtable(1024, versions(m), int(code1 & 1023));
       complete = (n > 0) & (j1 == count1 - 1);
+      // version 0, twice the mean of the waves, is the pressure of the node; it gets half of the sound of the source
       pressure = whatLeaves(0) + 0.5 * entering;
       left(x) = rwtable(32, 0.0, int(ba.if(complete, node1, 31)), x * clean, int(n & 31)); // a node is complete after the turn of its own number
 
       //-- The sound of the sources that comes to the node: with its last line but one for the left, with its last line for the right
       count = (code >> 5) & 31; j = code & 31;
+      // The two last lines of a node compute the two sources, one each; `comes + comes'` is their sum, and stays until the next node
       entering = (real & (j >= count - 2), x0, x1, time, age, waiting, j == count - 1, (code >> 10) & 31, (designed : ba.selector(4, 6)), (designed : ba.selector(5, 6)), nowLine) : ondemand(\(x0, x1, time, age, waiting, right, k, wayTo, levelTo, now).(comes + comes' with {
+        // i: the node and the source. The way (samples) and the level are designed with the lines, then glide as those of the readings
         i = 2 * k + right;
         given(x) = rwtable(65, 0.0, int(ba.if(now, i, 64)), x, int(i));
         again(f) = f ~ _kept(64, i);
         after = again(\(y).(ba.if(waiting, given(wayTo), y + aa.clip(-0.25, 0.25, given(wayTo) - y))));
         strength = again(\(y).(ba.if(waiting, given(levelTo), y + (1 - exp(-1 / (0.03 * ma.SR))) * (given(levelTo) - y))));
         source(d) = rwtable(2 * POOLS, 0.0, int(right * POOLS + (time & (POOLS - 1))), ba.if(right, x1, x0), int(right * POOLS + ((time - d) & (POOLS - 1))));
+        // a new network lets the sound in over 10 ms
         comes = strength * min(1, age / (0.01 * ma.SR)) * sum(j, 4, _cubic(j, after - int(after)) * source(int(after) - 1 + j));
       }));
     };
   };
   // Weights of the lines of a node of `count` lines in the version m of its sound: their sum, then cosines of the same energy.
   versions(m) = 2.0 / max(1, count) * (j < count) * kind(m) with {
+    // a table of 32 lines for each count, from 0 to 31, filled when the program starts
     i = ba.time; j = i & 31; count = i >> 5;
     kind(0) = 1; kind(m) = (m < count) * sqrt(2) * cos(ma.PI * m * (j + 0.5) / max(1, count));
   };
@@ -724,23 +907,30 @@ reverb = environment {
     N + n - (_firstLine(W, others, links, from) + _comesAs(W, links, from, to)), max(4, _apart(P, placeIn(h, from)) / room.soundOf(l) * ma.SR),
     aa.clip(1, POOLS - 8, ((way : _, !) - room.commonOf(l)) / room.soundOf(l) * ma.SR), sending * (way : !, _) * _pick(3, class, reflectIn(h)) with {
     l = roomIn(h);
+    // the line n goes from the node `from` to the node `to`, where it is the line j of `count`
     to = int(_nodeOf(W, others, links, n)); count = int(_linesOf(W, others, links, to)); j = int(n - _firstLine(W, others, links, to));
     from = int(_comesFrom(W, links, to, j));
     class = int((to >= W) + (to == W + others - 1));
     P(i) = placeIn(h, to, i);
+    // the two last lines of a node bring the two sources: the left one, then the right one
     sending = j >= count - 2;
     way = _sent(l, j == count - 1, P, room);
   };
   // Its level: the losses of its length, or those of the surface.
   levelOf(class, length, materials, low, high, h) = ba.db2linear(_under(0.02, 0.005, whole, top, all)) with {
+    // `full`: the length that the losses are for; `ref`: what it is limited to; `whole`, `all`: the level and the sum of the gains for it
+    // (dB)
     set = ba.if(materials, class, 3); full = ba.if(materials, _pick(3, class, lengthIn(h)), length);
     limit = _pick(4, set, limitIn(h)); ref = min(limit, full);
     whole = _pick(4, set, \(s).(_nth(h, 4 + s))) * ref; all = _pick(4, set, \(s).(_nth(h, 8 + s))) * ref;
     top = ba.if(materials, _pick(3, class, \(s).(topIn(h, 33 + s))), ba.if(low * (high / low) ^ ((i + 1) / 31.0) > limit, max(t0, t1), t0 + (t1 - t0) * (x - i)));
+    // The highest gain of the sections, between the two nearest of the 32 lengths of `theTops`; the higher of the two when the longer one
+    // was limited.
     x = aa.clip(0, 31, 31 * log(full / low) / log(high / low)); i = min(30, int(x));
     t0 = _pick(32, i, topIn(h)); t1 = _pick(32, i + 1, topIn(h));
   };
   sectionOf(class, length, materials, clearing, section, freq, Q, h) = (shelfLow, shelfHigh, bell) : ro.interleave(5, 3) : par(f, 5, (ba.selectn(3, int(ba.if(section == 0, 0, ba.if(section == 11, 1, 2)))) : *(1 - clearing))) with {
+    // the gain of this section (dB): that of its set for each sample, times the length
     set = ba.if(materials, class, 3);
     db = _whole(_pick(4, set, \(s).(_nth(h, s))) * min(_pick(4, set, limitIn(h)), ba.if(materials, _pick(3, class, lengthIn(h)), length)));
     shelfLow = mm.filtercoeff(freq, db, Q).lowShelf; shelfHigh = mm.filtercoeff(freq, db, Q).highShelf; bell = mm.filtercoeff(freq, db, Q).peakingEQ;
@@ -749,23 +939,30 @@ reverb = environment {
   //---- The whole ----
   // What the capsules hear of the network: what it scatters, then the first reflections.
   network(l, r) = theNetwork(ba.if(monoSource, sqrt(0.5) * (l + r), l), ba.if(monoSource, 0, r)) : all(isSphere) with {
+    // Ambisonics has its channels already; elsewhere each capsule has V versions and a first reflection to mix
     all(0) = par(c, M, gathered(c)) : ro.interleave(2, M);
     all(1) = par(c, O, *(fade * soft(lateAt(2)))), par(c, O, *(fade * soft(firstOrder > 0)));
     gathered(c) = par(m, V, _), *(on * fade * soft(firstOrder > 0)) : (si.bus(V) <: (par(m, V, *(slow(mixOf(0, c, m)))) :> _), (par(m, V, *(slow(mixOf(1, c, m)))) :> _) : split), _ with {
       on = c < used;
+      // what the capsule takes of the versions under the crossover, and what it takes over it
       split(low, high) = (high + (low - high : around)) * on * fade * soft(lateAt(2));
     };
     around = (\(y, x).(y + (1 - exp(0 - 2 * ma.PI * room.crossover / ma.SR)) * (x - y))) ~ _;
   };
   heardIn = ba.take(isSphere + 1, (M, O)); // channels before `toOutputs`
+  // The first reflections: the images of the source, in three classes (wall, ceiling, floor), each with its filter. They fade out when the
+  // network gives them.
   early(l, r) = par(j, 3, ofClass(isSphere, j)) :> par(k, heardIn, *(soft(1 - (firstOrder > 0)))) with {
     ofClass(0, j) = (room.classSound(j, l, r), room.echoed(isEar, j, l, r)) :> room.filtered(j);
     ofClass(1, j) = room.sphereSound(j, l, r);
   };
 
+  // Three groups of O channels: the direct sound; the first reflections; the late field, which is the network and the diffuse field before
+  // it. The first two lines take the results of the network, `scattered` and `first`, to the outputs, and put `first` with the images.
   parts(l, r) = (room.direct(a, b) : room.toOutputs), ((scattered, (early(room.before(a), room.before(b)), first :> si.bus(heardIn))) : (room.toOutputs, room.toOutputs)
       : (si.bus(O), par(o, O, *(soft(level(earlyLevel))))) : ro.crossnn(O) : (room.widen, si.bus(O))), (room.tail(ta, tb) : room.lateToOutputs)
     : (si.bus(2 * O), (si.bus(2 * O) :> room.widen)) with {
+    // one source: the mean for the images, and half of the energy in each input of the diffuse field
     a = ba.if(monoSource, 0.5 * (l + r), l); b = ba.if(monoSource, 0, r);
     ta = room.before(ba.if(monoSource, sqrt(0.125) * (l + r), l)); tb = room.before(ba.if(monoSource, sqrt(0.125) * (l + r), r));
     heard = network(ta : room.diffuser(0), tb : room.diffuser(1));
@@ -833,7 +1030,10 @@ declare decayFilter author "Grame, after SDNReverb by Pemace Electro";
 declare decayFilter license "GPL-3.0-only";
 decayFilter(freq, time, delay) = (par(b, 12, freq(b)) : rr._bandsApart), par(b, 12, max(0.001, time(b))), max(1, delay), _
   : _named(25, \(l).(\(x).(design(l), x))) : _named(25, \(l).(filters(\(b).(_nth(l, b)), \(k).(_nth(l, 12 + k))))) with {
+  // l: 12 frequencies, 12 times, the delay. The gains are those of a delay limited to what they serve for, the last result of `_losses`
   design(l) = _part(l, 0, 12), (l : _losses : _named(14, \(g).(par(k, 13, _whole(_nth(g, k) * min(_nth(l, 24), _nth(g, 13)))))));
+  // place, gain: functions of the section; gain(12) is the level of the whole. The margin is wider than in the reverb: 0.02 dB for each dB
+  // of `all`.
   filters(place, gain) = seq(k, 12, section(k)) : *(ba.db2linear(_under(1e-6, 0.02, gain(12), rr._decayTop(place, gain), sum(k, 12, abs(gain(k)))))) with {
     section(k) = rr._decaySection(place, k, gain(k)), _ : fi.tf22t;
   };
@@ -917,19 +1117,28 @@ shoebox = environment {
     far = max(0.01, abs(source(across) - plane)); near = max(0.01, abs(listener(across) - plane));
   };
   between(P, Q) = max(0.1, _apart(P, Q));
+  // a little more than the diagonal of a cube, sqrt(3) times its side, at 300 m/s, less than the speed of sound in any room
   MAXDELAY = int(1.75 * maxSize / 300 * maxRate);
   steps(distance) = min(MAXDELAY, distance / soundSpeed * ma.SR);
 
   direct = de.fdelay3(MAXDELAY, steps(between(source, listener))) : /(between(source, listener));
 
+  // 6 nodes, one for each surface, and 30 lines: the sound of the source comes to the nodes; the loop is what the nodes make of their
+  // waves, then the lines, back to the nodes; the results are the 30 waves, not heard, and the 6 pressures, on their way to the listener
   // the wave n = 5 * k + j leaves the node k for its neighbour j
   neighbour(k, j) = j + (j >= k);
   nodes = _ <: par(k, 6, comes(k)) : (bySurface : par(k, 6, junction(k)) : apart) ~ par(k, 6, par(j, 5, line(k, j))) : par(n, 30, !), par(k, 6, heard(k)) with {
     comes(k) = de.fdelay3(MAXDELAY, steps(between(source, node(k)))) : /(between(source, node(k)));
+    // one sample less: the one of the loop
     line(k, j) = de.fdelay1a(MAXDELAY, max(0.5, steps(between(node(k), node(neighbour(k, j)))) - 1));
+    // dS / (dS + dR), for the way 1 / dS is already in the sound: 1 / (dS + dR) in all, as a reflection
     heard(k) = de.fdelay3(MAXDELAY, steps(between(node(k), listener))) : /(1 + between(node(k), listener) / between(source, node(k)));
-    // each node takes half of the sound of the source with each of its waves; it sends back twice their mean, less the wave itself
+    // A node takes half of the sound of the source with each of its 5 waves; it sends back twice their mean, less the wave itself. Then the
+    // wall takes its part. The sixth result is the pressure, for the listener
     junction(k) = si.bus(5), (/(2) <: si.bus(5)) :> fi.scatN(5, par(j, 5, 2 / 5.0), _) : par(j, 5, wall(k)) <: si.bus(5), (si.bus(5) :> *(2 / 5.0));
+    // From the 30 waves in the order of the node they left, and the 6 sounds of the source, to 6 groups of 5 waves and one sound. The wave
+    // j of the group k left its neighbour, where the node k is the number `k - (k > neighbour)`. `apart` puts back the 30 waves first, then
+    // the 6 pressures.
     bySurface = route(36, 36, par(k, 6, (par(j, 5, (5 * neighbour(k, j) + k - (k > neighbour(k, j)) + 1, 6 * k + j + 1)), (31 + k, 6 * k + 6))));
     apart = route(36, 36, par(k, 6, (par(j, 5, (6 * k + j + 1, 5 * k + j + 1)), (6 * k + 6, 31 + k))));
   };
@@ -986,10 +1195,12 @@ declare turns author "Grame";
 declare turns license "GPL-3.0-only";
 turns(most, states, count, block) = si.bus(ins) : (N, time, N', si.bus(ins)) : ondemand(\(time, before).(turn(time, before))) : par(o, outs, *(N > 0)) with {
   ins = inputs(block(0)) - states; outs = outputs(block(0)) - states;
+  // The clock `N` and, for the turns, the count of the sample before: a turn that was not run then starts from 0, not from an old state
   N = int(aa.clip(0, most, count));
   time = (+(1) : &((1 << 24) - 1)) ~ _;
   turn(time, before) = looped(states > 0) : par(o, outs, total) with {
     n = _counted(time, (1 << 24) - 1);
+    // the first `states` results come back to the first inputs of the same turn, a sample later
     looped(1) = block(n) ~ par(s, states, held) : par(s, states, !), si.bus(outs);
     looped(0) = block(n);
     held(y) = _kept(most, n, y) * (n < before);
@@ -1040,8 +1251,10 @@ declare ambisonicSpread author "Grame";
 declare ambisonicSpread license "GPL-3.0-only";
 ambisonicSpread(N, ahead, leftward, upward, angle) = par(p, 4, sent(p)) :> si.bus(C) with {
   C = (N + 1) * (N + 1);
+  // four sounds with nothing in common, each by one half: together, the energy of one
   sent(p) = _ <: par(c, C, *(0.5 * (gains(p) : ba.selector(c, C))));
   gains(p) = rr.ambisonicGains(N, u(p, 0), u(p, 1), u(p, 2));
+  // `_beside` goes aside by half the side of a square: the corner is sqrt(2) times further
   u = _beside(d, tan(angle * ma.PI / 180) * sqrt(0.5));
   toward(i) = ba.take(i + 1, (ahead, leftward, upward));
   d = _unit(toward);
