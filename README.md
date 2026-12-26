@@ -192,7 +192,8 @@ the plugin gives the samples of the Faust programs, to 5 x 10^-8, in nine combin
 `make check-robust` runs [faustcheck](https://github.com/grame-cncm/faustcheck) on the whole stereo program and on the equalizer: controls at their
 bounds and jumping between them, second `init`, two minutes at 192 kHz, other sample rates, single against double precision, clicks. Then
 `tests/extremes.py` feeds the whole program white noise with each control at its two bounds and with all of them at random bounds, and `make stability`
-runs the tests of [Corrected here](#corrected-here).
+runs the tests of [Corrected here](#corrected-here), then `tests/memory.cpp`: the lines share one memory, and in six rooms that fill 43 to 88 % of it, each
+line keeps its place. The late sound is that of a memory four times as large, to -337 dB.
 
 The noise test takes one second at each of 576 settings in stereo and 563 in Ambisonics, and finds no value that is not a number. With one control at a bound, no
 peak passes 200 for a noise of peak 1. With all of them at random bounds but the bands of the equalizers, which stay off, the highest is 5 x 10^3 in stereo and
@@ -238,32 +239,34 @@ On one core of an Apple M5, at 48 kHz, once the design is at rest. *Auto* is the
 
 | Plugin | Stereo | 5.1 | Binaural | Ambisonics |
 | --- | ---: | ---: | ---: | ---: |
-| Shoebox, 30 lines | 12 % | 16 % | 14 % | 16 % |
-| Basilica, 86 lines | 26 % | 33 % | 28 % | 36 % |
-| Rotunda of 12 sides, *Auto*, 102 lines | 30 % | 38 % | 33 % | 41 % |
-| Rotunda of 16 sides, *Auto*, 134 lines | 38 % | 47 % | 41 % | 52 % |
-| Rotunda of 16 sides, *All walls*, 342 lines | 85 % | 98 % | 82 % | 111 % |
+| Shoebox, 30 lines | 11 % | 15 % | 12 % | 16 % |
+| Basilica, 86 lines | 21 % | 29 % | 24 % | 33 % |
+| Rotunda of 12 sides, *Auto*, 102 lines | 24 % | 33 % | 27 % | 38 % |
+| Rotunda of 16 sides, *Auto*, 134 lines | 30 % | 40 % | 34 % | 48 % |
+| Rotunda of 16 sides, *All walls*, 342 lines | 67 % | 80 % | 70 % | 98 % |
 
-In the largest rotunda, *All walls* leaves no room for anything else, and in Ambisonics it does not play in real time.
+In the largest rotunda, *All walls* leaves little room for anything else, and none in Ambisonics.
 
-The web page takes some 30 % of a core in stereo and in Ambisonics, 34 % for headphones and 36 to 38 % in 5.1 and 7.1, all in a shoebox. A room of many walls
-may be too much for it: *Wall links* lightens it.
+The programs of the web page take 18 % of a core in stereo, 22 % for headphones, 23 % in Ambisonics, 27 % in 5.1 and 31 % in 7.1, all in a shoebox, measured in
+Node by `make web-parity`. A room of many walls may be too much for the page: *Wall links* lightens it.
 
-**The port takes five times the time of the original**, both compiled with the same options:
+**The port takes four to five times the time of the original**, both compiled with the same options:
 
 | Stereo, without the equalizers | SDNReverb | Port | Ratio |
 | --- | ---: | ---: | ---: |
-| Shoebox, 30 lines | 2.1 % | 10.8 % | 5.2 |
-| Basilica, 86 lines | 4.4 % | 23.1 % | 5.3 |
-| Rotunda of 12 sides, 102 lines | 5.2 % | 27.0 % | 5.2 |
-| Rotunda of 16 sides, 134 lines | 6.9 % | 33.8 % | 4.9 |
-| The same, all walls linked, 342 lines | 15.7 % | 75.9 % | 4.9 |
+| Shoebox, 30 lines | 2.0 % | 10.0 % | 5.0 |
+| Basilica, 86 lines | 4.3 % | 20.6 % | 4.8 |
+| Rotunda of 12 sides, 102 lines | 5.0 % | 23.5 % | 4.7 |
+| Rotunda of 16 sides, 134 lines | 6.7 % | 29.6 % | 4.4 |
+| The same, all walls linked, 342 lines | 15.3 % | 65.3 % | 4.3 |
 
 - **SIMD: a factor of 1.6.** The original keeps the filters of all its lines side by side, in single precision, and the compiler computes four lines at
-  once. The port computes one line at a time.
+  once. The filters of the port use no SIMD.
 - **Double precision: a factor of 1.1**, once the lines are computed one at a time.
-- **The rest, a factor of 2.5 to 3, is the form of the program.** Each turn of `ondemand` reads the state and the coefficients of its line in tables, and
-  writes the state back. This is what lets the room choose the number of lines while the program runs.
+- **The rest, a factor of about 2.4, is what remains once these two are taken out; it was not measured apart.** The original does one step for all its
+  lines, then the next step. The port goes from line to line, a turn of `ondemand` for each: this is how a Faust program can choose the number of lines while
+  it runs. Each turn finds the state and the coefficients of its line in tables, and writes them back even when nothing has changed. Only the filters go
+  two lines at a time: the last six of a line, with the first six of the next one.
 
 The first two figures come from the original compiled again without SIMD, then in double precision, in the largest rotunda.
 

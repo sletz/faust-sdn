@@ -30,7 +30,7 @@ help:
 	  '  make check-lib     dsp/sdnreverb.lib: every public function documented, its Usage, Example and Test compiled and run' \
 	  '  make lib-doc       Rewrite docs/sdnreverb.md and tests/sdnreverb_tests.dsp from the documentation of the library' \
 	  '  make check-robust  faustcheck: extremes, jumps, reinit, long, sr, precision, clicks (faustcheck.json); then every control at its bounds' \
-	  '  make stability     The gain of the lines of the network at random settings, sounds that die away, rooms that change while they sound' \
+	  '  make stability     The gain of the lines of the network at random settings, sounds that die away, rooms that change while they sound or fill the memory' \
 	  '  make web           Compile the programs of the page to web/wasm (committed)' \
 	  '  make web-serve     Serve the page on http://127.0.0.1:$(PORT)/web/' \
 	  '  make web-test      The Ambisonics of the page: its decoder, the loudspeakers of a file, its AudioWorklet' \

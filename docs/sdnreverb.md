@@ -52,6 +52,9 @@ The block `(N, x) : ondemand(line)` runs `N` times in a sample. What a line reme
 past of its filters) is read and written in tables at the number of the line. The room so chooses how much is
 computed, which a Faust program cannot do with `par`, whose size is known at compile time.
 
+The 12 filters of a line take two turns: while a line is in the first six, the line before is in the last six. Neither waits for the other,
+and the processor computes them together.
+
 #### Directions of the late sound, in Ambisonics
 
 ![Six nodes around the listener, with four directions around each](images/sdnreverb-sphere.svg)

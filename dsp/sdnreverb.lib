@@ -50,6 +50,9 @@
 // past of its filters) is read and written in tables at the number of the line. The room so chooses how much is
 // computed, which a Faust program cannot do with `par`, whose size is known at compile time.
 //
+// The 12 filters of a line take two turns: while a line is in the first six, the line before is in the last six. Neither waits for the other,
+// and the processor computes them together.
+//
 // #### Directions of the late sound, in Ambisonics
 //
 // ![Six nodes around the listener, with four directions around each](images/sdnreverb-sphere.svg)
@@ -68,7 +71,7 @@ declare name "Scattering delay network library";
 declare author "Grame, after SDNReverb by Pemace Electro";
 declare copyright "Copyright (C) 2026 Pemace Electro (SDNReverb), Grame (Faust port)";
 declare license "GPL-3.0-only";
-declare version "0.6.0";
+declare version "0.6.1";
 
 ma = library("maths.lib");
 ba = library("basics.lib");
@@ -660,13 +663,14 @@ reverb = environment {
   grown = 1 << int(ceil(log(maxRate / 48000.0) / log(2))); // 4 for 192 kHz
   POOL = (1 << 20) * grown; POOLA = (1 << 18) * grown; POOLB = (1 << 18) * grown; POOLS = (1 << 16) * grown;
   TURNS = 512; PASSES = 2 * TURNS - 2; // more turns than the lines, twice
+  LATE = 1; // turns between the first six filters of a line and the last six; with 0 the sound is the same, and takes more time
   WAYS = 1 + 6 * isEar;  // ways from a node to an ear: the sound itself, the shoulders, 5 echoes of the outer ear
   // Only what sounds is computed: the ways and the capsules in use, and for 0.3 s those that were, while their gain goes down.
   lasting(x) = (x > 0) | (((\(y).(ba.if(x > 0, int(0.3 * ma.SR), max(0, y - 1)))) ~ _) > 0);
   ways = waysOf(isEar); waysOf(0) = 1; waysOf(1) = ba.if(lasting(pinna), 7, 1 + lasting(torso));
   used = usedOf(format); usedOf(0) = 2 + lasting(room.decca); usedOf(1) = 5 + 2 * lasting(sevenOne); usedOf(2) = 4; usedOf(3) = 1;
-  // one turn more than the lines, which ends the last node
-  turns = max(netLines + 1, netNodes * used * ways);
+  // one turn more than the lines, which ends the last node, and those of the filters
+  turns = max(netLines + 1 + LATE, netNodes * used * ways);
   soft = si.smooth(ba.tau2pole(0.005));
   slow = si.smooth(ba.tau2pole(0.03));
 
@@ -719,7 +723,7 @@ reverb = environment {
   sounds(x0, x1, time, age, waiting, W, others, links, N, readings, ways, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, readNow, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h)
     = (t < readings, theLines, time, age, waiting, W + others, ways, readNow, h) : ondemand(_named(V + 1, \(leaves).(\(time, age, waiting, K, ways, readNow).(_named(settings, heard(isSphere, leaves, time, age, waiting, K, ways, readNow)))))) with {
     t = _counted(time, 65535);
-    theLines = (t <= N, x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h)
+    theLines = (t <= N + LATE, x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h)
       : ondemand(\(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase).(\(turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all).(_named(settings, line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all)))));
   };
 
@@ -781,12 +785,12 @@ reverb = environment {
   line(x0, x1, time, age, waiting, W, others, links, N, depth, dispersion, sway, swayPhase, turnNow, turnDepth, turnPhase, lineNow, gainNow, sectionNow, clearing, section, freq, Q, materials, low, high, all, h) = step ~ (_, _) : !, !, si.bus(V + 1) with {
     // before, waves: the pressure of a node and the wave of a line at the turn before; further delays, in turns, give those of the other
     // lines
-    step(before, waves) = pressure, wave, par(m, V, left(whatLeaves(m))), left(entering) with {
+    step(before, waves) = pressure, wave, par(m, V, left(whatLeaves(m))), left(entering@LATE) with {
       // the number of the line; `held` and `again` make a state for each line
       n = _counted(time, TURNS - 1);
       held = _kept(TURNS, n);
       again(f) = f ~ held;
-      real = n < N; // the last turn, after all the lines, ends the last node
+      real = n < N; // the last turns, after all the lines, end the last node
       // 0 while a new network is waited for: it empties the memories
       clean = age > 0;
 
@@ -799,15 +803,17 @@ reverb = environment {
       designed = (nowLine, n, W, others, links, N, h) : ondemand(\(n, W, others, links, N).(_named(settings, layout(n, W, others, links, N))));
       code = ofLineInt(nowLine, designed : ba.selector(0, 6));
       // how many turns ago the pressure of the node where this line starts was complete, and the wave that came back there by the same way
-      // was computed
+      // was computed. LATE does not count here: a sample has as many turns more, and all of this is computed as many turns later.
       totalAt = ofLineInt(nowLine, designed : ba.selector(1, 6)); backAt = ofLineInt(nowLine, designed : ba.selector(2, 6));
       class = (code >> 15) & 3;
       // each line has its own part of the memory, cut again for each new network: 5/4 of its length, and an equal share of the rest
       cut = lineNow & waiting;
       share = (cut, n, ba.if(real, designed : ba.selector(3, 6), 0), all, N) : ondemand(\(n, length, all, N).(start, size with {
         more = min(1.25, 0.9 * POOL / max(1, all));
-        size = int(more * length + (POOL - more * all) / (N + 1) - 1);
-        start = (\(y).(ba.if(n == 0, 0, y + size'))) ~ _;
+        size = ba.if(n > N, 1, int(more * length + (POOL - more * all) / (N + 1) - 1));
+        // All the lines write one place further at each sample: what a line has written lasts until the line before, which is behind, comes
+        // there. That is why a line starts after its own size, and not after the size of the line before (tests/memory.cpp).
+        start = (\(y).(ba.if(n == 0, 0, y) + size)) ~ _;
       }));
       // where the part of this line starts, and its size. The length keeps a margin for the movement of the delay: 2 % and 2 ms.
       partAt = ofLineInt(cut, (share : _, !)); partSize = ofLine(cut, (share : !, _));
@@ -816,8 +822,9 @@ reverb = environment {
 
       //-- The delay: what left the other node, a sample ago, is written now
       // The wave that a node sends in a line is its pressure less the wave that came from there: this is the scattering, and it keeps the
-      // energy
-      leaves = (de.delay(PASSES, totalAt - 1, before) - de.delay(PASSES, backAt - 1, waves)) * clean;
+      // energy. The turns after the lines find in the tables what a larger network has left there: nothing may enter them, or they could
+      // send a sound back to themselves, louder each time.
+      leaves = (de.delay(PASSES, totalAt - 1, before) - de.delay(PASSES, backAt - 1, waves)) * (clean & real);
       // what entered this line d samples ago
       ago(d) = rwtable(POOL, 0.0, int((time - 1 + partAt) & (POOL - 1)), leaves, int((time + partAt - d) & (POOL - 1)));
       // The length glides by 1/16 of a sample per sample. `inner`: the quarter of the line that is in the all-pass filter; it only changes
@@ -849,34 +856,38 @@ reverb = environment {
         };
       };
 
-      //-- The losses: 12 sections of the second order, one after the other
-      // The two samples before x and before y are 1 and 2 times N + 1 turns ago: a sample has N + 1 turns. What a section takes from the
-      // past is summed first: the sound crosses it in one product and one sum
+      //-- The losses: 12 sections of the second order, in two halves
+      // One after the other, each section waits for the one before. So the sound of a line leaves the sixth one for the next turn: the
+      // last six work for the line n - LATE while the first six work for the line n. All that follows them is late by as much: the level,
+      // the node, the sound of the sources.
+      // The two samples before x and before y are 1 and 2 times `cycle` turns ago. What a section takes from the past is summed first: the
+      // sound crosses it in one product and one sum
+      cycle = N + 1 + LATE; // the turns of a sample
       sectionOn = (sectionNow | clearing) & real;
       coefs = (sectionOn, class, length, materials, clearing, section, freq, Q, h) : ondemand(\(class, length, materials, clearing, section, freq, Q).(_named(settings, sectionOf(class, length, materials, clearing, section, freq, Q))));
-      // b0, b1, b2, a1, a2 (f) of the section q of this line
-      coef(q, f) = rwtable(16 * TURNS, 0.0, int(ba.if(sectionOn, 16 * n + section, 16 * TURNS - 1)), (coefs : ba.selector(f, 5)), int(16 * n + q));
-      // `back` has one turn less: y comes by a `~`
-      past(p, x) = de.delay(PASSES, p * (N + 1), x); back(p, y) = de.delay(PASSES, p * (N + 1) - 1, y);
+      // b0, b1, b2, a1, a2 (f) of the section q, for the line that is there
+      coef(q, f) = rwtable(16 * TURNS, 0.0, int(ba.if(sectionOn, 16 * n + section, 16 * TURNS - 1)), (coefs : ba.selector(f, 5)), int(16 * n@(LATE * (q > 5)) + q));
+      // `back` has one turn less: y comes by a `~`. `past` is written the same way, for the compiler to find the same place
+      past(p, x) = de.delay(PASSES, p * cycle - 1, x'); back(p, y) = de.delay(PASSES, p * cycle - 1, y);
       filter(0) = shelf(0); filter(11) = shelf(11); filter(q) = bell(q);
       shelf(q) = \(x).((\(y).(coef(q, 0) * x + _whole(coef(q, 1) * past(1, x) - coef(q, 3) * back(1, y) + coef(q, 2) * past(2, x) - coef(q, 4) * back(2, y)))) ~ _);
       // of a bell, b1 = a1 and b0 + b2 = 1 + a2
       bell(q) = \(x).((\(y).(coef(q, 0) * x + _whole(coef(q, 3) * (past(1, x) - back(1, y)) + coef(q, 4) * (past(2, x) - back(2, y)) + (1 - coef(q, 0)) * past(2, x)))) ~ _);
-      arrives = dispersed : seq(q, 12, filter(q)) : *(level);
+      arrives = dispersed : seq(q, 6, filter(q)) : @(LATE) : seq(q, 6, filter(6 + q)) : *(level@LATE);
 
-      //-- The node: here the line is the one before, n - 1, for the line n is known too, and a pair of waves needs both
-      code1 = code'; j1 = code1 & 31; count1 = (code1 >> 5) & 31; node1 = (code1 >> 10) & 31;
+      //-- The node: here the line is the one before that of `arrives`, n - LATE - 1, for a pair of waves needs both
+      code1 = code@(LATE + 1); j1 = code1 & 31; count1 = (code1 >> 5) & 31; node1 = (code1 >> 10) & 31;
       // a pair of waves turns by a slow angle, computed every 16 samples
       // Two waves that turn together, a and b: `cos * a - sin * b`, then `sin * a + cos * b`. Their energy is the same before and after.
       second = j1 & 1; paired = second | (j1 + 1 < count1);
-      angles = (turnNow, paired, (n - 1 - second) >> 1, turnDepth, turnPhase) : ondemand(\(paired, p, most, phase).(ba.if(paired, cos(a), 1), ba.if(paired, sin(a), 0) with { a = _whole(most * sin(2.39996 * p + phase * (1 + 0.29 / 16 * (p & 15)))); }));
+      angles = (turnNow, paired, (n - LATE - 1 - second) >> 1, turnDepth, turnPhase) : ondemand(\(paired, p, most, phase).(ba.if(paired, cos(a), 1), ba.if(paired, sin(a), 0) with { a = _whole(most * sin(2.39996 * p + phase * (1 + 0.29 / 16 * (p & 15)))); }));
       wave = ofLine(turnNow, (angles : _, !)) * arrives' + ofLine(turnNow, (angles : !, _)) * ba.if(second, arrives'', 0 - arrives);
       // the sum of the waves of the node, with the weights of the version m; it is complete with its last line
       whatLeaves(m) = _summed(j1 == 0, weight(m) * wave);
       weight(m) = rdtable(1024, versions(m), int(code1 & 1023));
-      complete = (n > 0) & (j1 == count1 - 1);
+      complete = (n > LATE) & (j1 == count1 - 1);
       // version 0, twice the mean of the waves, is the pressure of the node; it gets half of the sound of the source
-      pressure = whatLeaves(0) + 0.5 * entering;
+      pressure = whatLeaves(0) + 0.5 * entering@LATE;
       left(x) = rwtable(32, 0.0, int(ba.if(complete, node1, 31)), x * clean, int(n & 31)); // a node is complete after the turn of its own number
 
       //-- The sound of the sources that comes to the node: with its last line but one for the left, with its last line for the right

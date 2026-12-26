@@ -7,6 +7,8 @@ REVERBS = reverb_parts reverb_parts_surround reverb_parts_binaural
 # The programs that have an original to be compared with
 PORTED = sdnreverb sdnreverb_surround sdnreverb_binaural
 HEARD = $(REVERBS) reverb_parts_ambisonics
+# The same reverb, with a large memory and with one that large rooms fill
+MEMORIES = reverb_parts reverb_parts_tight
 FORMAT_reverb_parts = 0
 FORMAT_reverb_parts_surround = 1
 FORMAT_reverb_parts_binaural = 2
@@ -15,13 +17,18 @@ FORMAT_sdnreverb_surround = 1
 FORMAT_sdnreverb_binaural = 2
 .PHONY: parity web-parity stability extremes-both
 
-# The network cannot grow: every line stays under 0 dB, whatever the settings; every sound dies away; the room can change while it sounds.
-stability: build/parity/loop_gain $(HEARD:%=build/parity/stability_%) build/parity/changes
+# The network cannot grow: every line stays under 0 dB, whatever the settings; every sound dies away; the room can change while it sounds;
+# each line keeps its place in the memory when a large room fills it.
+stability: build/parity/loop_gain $(HEARD:%=build/parity/stability_%) build/parity/changes $(MEMORIES:%=build/parity/memory_%)
 	printf '%s\n' 44100 48000 96000 192000 | xargs -P 4 -I{} build/parity/loop_gain 1000 {}
 	printf '%s\n' $(HEARD) | xargs -P 3 -I{} sh -c 'build/parity/stability_{} 60 48000 2'
 	build/parity/changes -90
+	build/parity/memory_reverb_parts build/parity/memory.f32
+	build/parity/memory_reverb_parts_tight build/parity/memory.f32 -120
 build/parity/changes: tests/changes.cpp build/parity/reverb_parts_dsp.h
 	$(CXX) -std=c++17 -O2 -I build/parity -DHEADER='"reverb_parts_dsp.h"' $< -o $@
+$(MEMORIES:%=build/parity/memory_%): build/parity/memory_%: tests/memory.cpp build/parity/%_dsp.h
+	$(CXX) -std=c++17 -O2 -I build/parity -DHEADER='"$*_dsp.h"' $< -o $@
 build/parity/loop_filters_dsp.h: tests/loop_filters.dsp dsp/sdnreverb.dsp $(LIBS) plugin/faust-class.cpp
 	@mkdir -p build/parity
 	$(CPP) -cn Program $< -o $@
@@ -56,7 +63,7 @@ $(REVERBS:%=build/parity/double/compare_%): build/parity/double/compare_%: tests
 
 $(PAGES:%=build/parity/%_dsp.h): build/parity/%_dsp.h: dsp/%.dsp dsp/sdnreverb.dsp $(LIBS) plugin/faust-class.cpp build/parity/shim/ready
 	$(CPP) -cn Program $< -o $@
-$(HEARD:%=build/parity/%_dsp.h): build/parity/%_dsp.h: tests/%.dsp dsp/sdnreverb.dsp $(LIBS) plugin/faust-class.cpp build/parity/shim/ready
+$(HEARD:%=build/parity/%_dsp.h) build/parity/reverb_parts_tight_dsp.h: build/parity/%_dsp.h: tests/%.dsp dsp/sdnreverb.dsp $(LIBS) plugin/faust-class.cpp build/parity/shim/ready
 	$(CPP) -cn Program $< -o $@
 
 $(REVERBS:%=build/parity/compare_%): build/parity/compare_%: tests/compare_reverb.cpp tests/settings.h tests/spaces.h build/parity/%_dsp.h $(REF:%=build/parity/%.o) | $(SDN)
