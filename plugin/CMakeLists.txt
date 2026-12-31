@@ -1,7 +1,7 @@
 # The iPlug2 plugin: standalone, VST3, CLAP and Audio Unit. `make plugin` generates the C++ of the Faust programs
 # (generated/) first and calls this file.
 cmake_minimum_required(VERSION 3.20)
-project(FaustSDN VERSION 0.6.1 LANGUAGES C CXX)
+project(FaustSDN VERSION 0.6.2 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)
 endif()

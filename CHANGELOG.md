@@ -1,5 +1,12 @@
 # Changes
 
+## 0.6.2
+
+The sound is that of 0.6.1.
+
+- **Audio Unit**: it announces its version to the host. It said 1.0.0 whatever the version. If an older copy stays in another plug-in
+  folder, delete it: it announces a higher number.
+
 ## 0.6.1
 
 The late sound takes less time to compute, and very large rooms are corrected. The usual rooms sound the same as in 0.6.0.

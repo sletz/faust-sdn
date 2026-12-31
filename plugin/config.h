@@ -1,7 +1,7 @@
 #define PLUG_NAME "FaustSDN"
 #define PLUG_MFR "Grame"
-#define PLUG_VERSION_HEX 0x00000601
-#define PLUG_VERSION_STR "0.6.1"
+#define PLUG_VERSION_HEX 0x00000602
+#define PLUG_VERSION_STR "0.6.2"
 #define PLUG_UNIQUE_ID 'FSdn'
 #define PLUG_MFR_ID 'Grme'
 #define PLUG_URL_STR "https://github.com/sletz/faust-sdn"
