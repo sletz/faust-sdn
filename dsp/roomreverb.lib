@@ -59,7 +59,7 @@ declare name "Room reverb library";
 declare author "Grame, after VibeReverb by Pemace Electro";
 declare copyright "Copyright (C) 2026 Pemace Electro (VibeReverb), Grame (Faust port)";
 declare license "GPL-3.0-only";
-declare version "0.6.0";
+declare version "0.7.0";
 
 ma = library("maths.lib");
 ba = library("basics.lib");
@@ -965,7 +965,7 @@ reverb = environment {
     par(b, 12, (par(s, 3, 10 * log10(1 - alpha(s, b))), air(b))),
     par(b, 12, (freq(b), time(b))),
     volume, path, middle, nearest, sm(scattering) / 100, orderNow, sm(diffusion) / 100, ba.db2linear(sm(lateLevel)) * (lateLevel > -69.95), ba.db2linear(sm(diffuseLevel)) * (diffuseLevel > -69.95),
-    // for a network whose nodes are on the surfaces (sdnreverb.lib): the middle of the sources, the top of the walls, three areas, the
+    // for a network whose nodes are on the surfaces (sdnreverb.lib, of Faust SDN): the middle of the sources, the top of the walls, three areas, the
     // points where the first reflections meet a vault or a ceiling (two halves, or one point) and the floor, the vault, the decay of the room alone
     par(i, 3, sourceCentre(i)), wallTop, walls, ceiling, ground, par(n, 2, par(i, 2, topNode(n, i))), par(i, 2, floorNode(i)), topHeight, rise, par(b, 12, natural(b))
   with {
@@ -1127,7 +1127,7 @@ reverb = environment {
   scatteringOf(l) = _nth(l, o1 + 83); orderOf(l) = _nth(l, o1 + 84);
   diffusionOf(l) = _nth(l, o1 + 85); lateOf(l) = _nth(l, o1 + 86); diffuseOf(l) = _nth(l, o1 + 87);
   theRoom = at(0), settled : ondemand(room);
-  // The values for sdnreverb.lib: 0 to 2 the middle of the sources, 3 the top of the walls, 4 to 6 the areas of the walls, the ceiling and
+  // The values for sdnreverb.lib, of Faust SDN: 0 to 2 the middle of the sources, 3 the top of the walls, 4 to 6 the areas of the walls, the ceiling and
   // the floor, 7 to 10 the two nodes of the ceiling, 11 and 12 the node of the floor, 13 the height of the first ones, 14 the vault, 15 to
   // 26 the decays.
   extraOf(l, i) = _nth(l, o1 + 88 + i);

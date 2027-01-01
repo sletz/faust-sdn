@@ -4,7 +4,8 @@ The Faust port of [SDNReverb](https://github.com/pemaceelectro-cmd/SDNReverb), a
 describes the port, its validation and its known differences.
 
 - `dsp/sdnreverb.lib` is the network and the whole reverb, a documented library. `dsp/roomreverb.lib` and `dsp/roomtables.lib` are the
-  room: those of faust-vibereverb, with a few more values of the room and `scatteredField`. A correction of the room goes to both projects.
+  room: copies of those of faust-vibereverb, at the commit of `libs.lock`. Never change them here: a correction goes to faust-vibereverb,
+  then `make update-libs` takes them again. `extraOf` and `scatteredField` are there for the network; `make check-libs` compares the copies.
 - `decayFilter`, `shoebox`, `turns` and `ambisonicSpread`, at the end of the library, work alone: `make blocks` checks them. The reverb does not call them: it
   computes one set of losses for all its lines, and its loop puts its results in tables. They share what both are made of: `_losses` and `_under`
   (`decayFilter`), `_counted`, `_summed` and `_kept` (`turns`), `_apart` (`shoebox`), `_unit` and `_beside` (`ambisonicSpread`). Correct it there, once.

@@ -28,7 +28,7 @@ signal processing is Faust, the design of the network included.
 | | |
 | --- | --- |
 | [`dsp/sdnreverb.lib`](dsp/sdnreverb.lib) | the library, prefix `sd`: the reverb and its network |
-| [`dsp/roomreverb.lib`](dsp/roomreverb.lib) | the room, its images, its microphones and the equalizer: the library of [Faust VibeReverb](https://github.com/sletz/faust-vibereverb), with a few more values of the room |
+| [`dsp/roomreverb.lib`](dsp/roomreverb.lib) | the room, its images, its microphones and the equalizer: the library of [Faust VibeReverb](https://github.com/sletz/faust-vibereverb), copied at the commit of [`libs.lock`](libs.lock) |
 | `dsp/sdnreverb.dsp` | the whole program in stereo; `sdnreverb_surround.dsp` (5.1 and 7.1), `sdnreverb_binaural.dsp` and `sdnreverb_ambisonics.dsp` are the same with another format |
 | `dsp/demo.dsp`, `dsp/ambisonics_decoder.dsp` | the dry sounds and the Ambisonic decoder of the web page |
 | [`presets/spaces.json`](presets/spaces.json) | the ten spaces of SDNReverb, each in three tones |

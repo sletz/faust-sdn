@@ -14,20 +14,24 @@ FAUST_INC_DIR ?= $(shell $(FAUST) --includedir)
 FAUST_ARCH_DIR ?= $(shell $(FAUST) --archdir)
 # A checkout of SDNReverb at the commit of reference/UPSTREAM_COMMIT, for parity
 SDN ?= $(if $(wildcard ../SDN/src/dsp/Sdn.cpp),../SDN,build/SDN)
+# A checkout of Faust VibeReverb, where dsp/roomreverb.lib and dsp/roomtables.lib come from, for update-libs
+ROOM ?= ../faust-vibereverb
 
 PROGRAMS = sdnreverb sdnreverb_surround sdnreverb_binaural sdnreverb_ambisonics
 PAGES = $(PROGRAMS)
 LIBS = dsp/sdnreverb.lib dsp/roomreverb.lib dsp/roomtables.lib
 CPP = $(FAUSTRS) -lang cpp -double -i --timeout 0 -A "$(FAUST_ARCH_DIR)" -I "$(FAUST_INC_DIR)" -I dsp -a plugin/faust-class.cpp
 
-.PHONY: help check check-lib lib-doc check-robust diagrams cpp web web-serve web-test ambisonics blocks iplug2 plugin plugin-test
+.PHONY: help check check-lib check-libs update-libs lib-doc check-robust diagrams cpp web web-serve web-test ambisonics blocks iplug2 plugin plugin-test
 .DELETE_ON_ERROR:
 
 help:
 	@printf '%s\n' \
 	  'Faust SDN: the Faust port of SDNReverb, a reverb computed from a room by a scattering delay network' '' \
-	  '  make check         The version, every program of dsp/ compiled, the library (check-lib)' \
+	  '  make check         The version, every program of dsp/ compiled, the libraries (check-libs, check-lib)' \
 	  '  make check-lib     dsp/sdnreverb.lib: every public function documented, its Usage, Example and Test compiled and run' \
+	  '  make check-libs    dsp/roomreverb.lib and dsp/roomtables.lib are those of Faust VibeReverb that libs.lock names' \
+	  '  make update-libs   Take them again from ROOM=DIR, a checkout of Faust VibeReverb (default: ../faust-vibereverb)' \
 	  '  make lib-doc       Rewrite docs/sdnreverb.md and tests/sdnreverb_tests.dsp from the documentation of the library' \
 	  '  make check-robust  faustcheck: extremes, jumps, reinit, long, sr, precision, clicks (faustcheck.json); then every control at its bounds' \
 	  '  make stability     The gain of the lines of the network at random settings, sounds that die away, rooms that change while they sound or fill the memory' \
@@ -51,11 +55,19 @@ help:
 # The whole program takes 3 to 5 GB to compile: two at a time
 check:
 	$(PYTHON) scripts/version.py
+	$(MAKE) check-libs
 	ls dsp/*.dsp | xargs -P 2 -I{} $(FAUSTRS) --timeout 0 -double -I dsp {} -o /dev/null
 	$(MAKE) check-lib
 
 check-lib:
 	FAUSTRS="$(FAUSTRS)" FAUSTPROBE="$(FAUSTPROBE)" FAUST="$(FAUST)" $(PYTHON) scripts/check_lib.py
+
+# The libraries of Faust VibeReverb, copied in dsp/: libs.lock says from which commit
+check-libs:
+	$(PYTHON) scripts/shared_libs.py
+
+update-libs:
+	$(PYTHON) scripts/shared_libs.py $(ROOM)
 
 lib-doc:
 	FAUSTRS="$(FAUSTRS)" FAUSTPROBE="$(FAUSTPROBE)" FAUST="$(FAUST)" $(PYTHON) scripts/check_lib.py --write
